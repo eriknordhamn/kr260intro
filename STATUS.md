@@ -758,3 +758,53 @@ amount of kernel optimisation.
 | # | Goal |
 |---|------|
 | 7 | ML inference — full MLP end-to-end |
+
+---
+
+## Future Ideas (beyond step 7)
+
+Not part of the current roadmap — captured so they aren't lost, to revisit
+once step 7 closes out this project's stated goal.
+
+### DPU-accelerated object-tracking pan-tilt camera
+
+A different flavor of project: instead of a from-scratch RTL accelerator,
+use AMD's prebuilt DPU (already installed on the board via `pynq-dpu`,
+pulled in by the Kria-PYNQ installer for KR260 — see `install.sh`'s KR260
+branch). A USB3 UVC webcam (no MIPI CSI-2 work needed — see
+`docs/xilinx-tools.md`/earlier camera discussion) feeds frames to a small
+pretrained detector (MobileNet-SSD or YOLO-tiny) to find a person or ball
+in frame, driving two servos to keep it centered. Natural extension:
+mount on a wheeled chassis and drive toward the tracked target instead of
+just panning/tilting — closer to the board's "Robotics Starter Kit"
+branding.
+
+Hardware notes from that discussion, given prior model-airplane building
+experience (comfortable with servos, light airframes, basic fabrication):
+- Standard hobby servos (metal-gear micro servos, e.g. MG90S-class) for
+  pan-tilt; build/3D-print the bracket rather than buying a pre-made one
+- **Drive servos via an I2C PWM driver board (PCA9685), not the KR260's
+  GPIO directly** — Linux software PWM has too much jitter for smooth
+  servo motion; this is the standard fix, worth doing from the start
+- For a driving chassis later: DC gear motors + a simple dual H-bridge
+  driver board; build the chassis rather than buying a turnkey kit
+- Give motors/servos their own battery/BEC — their current draw can brown
+  out the board if sharing its supply naively
+
+Tradeoff versus the main project: leans on Xilinx's DPU IP and Vitis-AI
+toolchain rather than hand-written RTL, so it's a different skill than
+steps 1-7 exercise — much faster to a fun, demoable result, less "built
+from scratch."
+
+### R5 (RPU) real-time control
+
+The Zynq UltraScale+'s RPU — a dual-core Cortex-R5F, separate from the
+APU/PS this project uses — sits idle. Usable via OpenAMP/remoteproc: Linux
+on the APU loads firmware onto an R5 core, the two talk over shared memory
+via RPMsg. Would fit a genuinely real-time control task (deterministic
+sensor polling, motor control) that Linux's scheduler can't guarantee —
+relevant if the pan-tilt/chassis idea above needs tighter timing than
+Python-on-Linux can give it. Requires pulling in Vitis for R5 firmware, a
+toolchain this project hasn't needed so far. Not scoped further; noted
+only as a possible answer if timing jitter becomes a real problem in a
+future robotics project.

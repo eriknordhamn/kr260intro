@@ -808,3 +808,37 @@ Python-on-Linux can give it. Requires pulling in Vitis for R5 firmware, a
 toolchain this project hasn't needed so far. Not scoped further; noted
 only as a possible answer if timing jitter becomes a real problem in a
 future robotics project.
+
+### Direct control instead of PYNQ, paired with an Ubuntu 24.04 move
+
+Step 05's performance numbers (see above) showed `~0.55ms` per call
+regardless of transfer size — six PYNQ/Python calls at ~90µs each,
+dwarfing actual PL compute by two orders of magnitude. A lower-level
+driver (raw C against `/dev/uio`/mmap, or XRT's C++ API directly, per the
+PYNQ-alternatives discussion earlier) would claw most of that back, if a
+future use case (e.g. the robotics control loop above) ever needs it.
+
+Planned staging, not a change to the current roadmap:
+
+1. **Finish steps 1-7 on Kria-PYNQ, staying on Ubuntu 22.04.** This is the
+   proven, working path documented throughout this file — no reason to
+   destabilize it mid-roadmap.
+2. **Only after that, move to Ubuntu 24.04 and the direct-control
+   approach together, not separately.** The two are linked by necessity,
+   not just preference: `Kria-PYNQ`'s `install.sh` (v3.0) hard-gates on
+   the Ubuntu version —
+   ```bash
+   case $DISTRIB_RELEASE in
+       20.04) echo "...not compatible..."; exit 1 ;;
+       22.04) echo "...version match..." ;;
+       *) echo "Incompatible version of Ubuntu..."; exit 1 ;;
+   esac
+   ```
+   — so it refuses to run on 24.04 outright (unless a newer Kria-PYNQ
+   release has since added support, worth checking at the time). Bypassing
+   PYNQ's venv/installer entirely via direct hardware access sidesteps
+   that gate completely, since it never depends on `Kria-PYNQ`'s installer
+   or its Ubuntu-22.04-pinned venv.
+
+Not scoped further — a direction to come back to once step 7 closes out
+the stated project goal, not before.

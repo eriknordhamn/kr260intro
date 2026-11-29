@@ -764,7 +764,9 @@ amount of kernel optimisation.
 ## Future Ideas (beyond step 7)
 
 Not part of the current roadmap — captured so they aren't lost, to revisit
-once step 7 closes out this project's stated goal.
+once step 7 closes out this project's stated goal. See
+`docs/future-ideas.html` for the diagrammed version of the same three
+ideas below.
 
 ### DPU-accelerated object-tracking pan-tilt camera
 

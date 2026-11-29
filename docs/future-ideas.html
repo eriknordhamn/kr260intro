@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beyond Step 7</title>
+<style>
+  :root {
+    --paper: #edf2f4;
+    --surface: #e1e9ed;
+    --ink: #1e3140;
+    --ink-muted: #52697a;
+    --line: #b9c9d2;
+    --line-strong: #7e97a4;
+    --accent: #a8551e;
+    --accent-soft: rgba(168, 85, 30, 0.12);
+    --fail: #a13a2b;
+    --fail-soft: rgba(161, 58, 43, 0.1);
+    --ok: #2f6a4f;
+    --node-fill: #ffffff;
+    --node-stroke: #7e97a4;
+    --term-bg: #16283a;
+    --term-ink: #d8e6ee;
+    --term-accent: #8fd19e;
+
+    --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --font-body: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", serif;
+    --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #0e2a44;
+      --surface: #123048;
+      --ink: #d7e4ec;
+      --ink-muted: #93acbc;
+      --line: #2c4a63;
+      --line-strong: #3e5f79;
+      --accent: #e3a15c;
+      --accent-soft: rgba(227, 161, 92, 0.14);
+      --fail: #e08872;
+      --fail-soft: rgba(224, 136, 114, 0.14);
+      --ok: #7fc79c;
+      --node-fill: #123048;
+      --node-stroke: #3e5f79;
+      --term-bg: #081420;
+      --term-ink: #cfe3ee;
+      --term-accent: #8fd19e;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --paper: #0e2a44;
+    --surface: #123048;
+    --ink: #d7e4ec;
+    --ink-muted: #93acbc;
+    --line: #2c4a63;
+    --line-strong: #3e5f79;
+    --accent: #e3a15c;
+    --accent-soft: rgba(227, 161, 92, 0.14);
+    --fail: #e08872;
+    --fail-soft: rgba(224, 136, 114, 0.14);
+    --ok: #7fc79c;
+    --node-fill: #123048;
+    --node-stroke: #3e5f79;
+    --term-bg: #081420;
+    --term-ink: #cfe3ee;
+    --term-accent: #8fd19e;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 17px;
+    line-height: 1.65;
+  }
+
+  .page {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 64px 32px 96px;
+  }
+
+  .prose { max-width: 700px; }
+
+  .eyebrow {
+    font-family: var(--font-display);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 14px;
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: clamp(2rem, 4vw, 2.7rem);
+    letter-spacing: -0.01em;
+    line-height: 1.08;
+    margin: 0 0 16px;
+    text-wrap: balance;
+    color: var(--ink);
+  }
+
+  .dek {
+    font-family: var(--font-body);
+    font-style: italic;
+    font-size: 1.15rem;
+    color: var(--ink-muted);
+    margin: 0 0 28px;
+    text-wrap: balance;
+  }
+
+  .intro p, .prose p { margin: 0 0 1em; }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+    background: var(--surface);
+    padding: 0.1em 0.4em;
+    border-radius: 4px;
+    color: var(--ink);
+  }
+
+  hr.rule {
+    border: none;
+    border-top: 1px solid var(--line);
+    margin: 48px 0;
+  }
+
+  h2.act-head {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 1.5rem;
+    letter-spacing: -0.01em;
+    margin: 0 0 16px;
+    color: var(--ink);
+  }
+
+  .act-sub {
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    font-style: normal;
+    color: var(--ink-muted);
+    margin: -10px 0 20px;
+  }
+
+  ul.plain { margin: 0 0 1em; padding-left: 1.3em; }
+  ul.plain li { margin: 0 0 0.5em; }
+
+  /* ---- diagrams ---- */
+
+  figure.diagram { margin: 28px 0 12px; }
+
+  .diagram-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    padding: 8px;
+  }
+
+  svg.flow {
+    display: block;
+    width: 100%;
+    min-width: 880px;
+    height: auto;
+    color: var(--ink);
+    font-family: var(--font-display);
+  }
+
+  .node rect {
+    fill: var(--node-fill);
+    stroke: var(--node-stroke);
+    stroke-width: 1.5;
+  }
+
+  .node.fail rect { stroke: var(--fail); fill: var(--fail-soft); }
+  .node.ok rect { stroke: var(--ok); }
+  .node.accent rect { stroke: var(--accent); fill: var(--accent-soft); }
+  .node.dashed rect { stroke-dasharray: 4 3; }
+
+  .node .title {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 600;
+    fill: var(--ink);
+  }
+
+  .node .subtitle {
+    font-family: var(--font-display);
+    font-size: 10.5px;
+    fill: var(--ink-muted);
+  }
+
+  .node.fail .subtitle { fill: var(--fail); }
+  .node.ok .subtitle { fill: var(--ok); }
+
+  .row-label {
+    font-family: var(--font-display);
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    fill: var(--ink-muted);
+  }
+
+  .flow-line { stroke: var(--line-strong); stroke-width: 1.5; fill: none; }
+  .flow-line.fail { stroke: var(--fail); }
+  .flow-line.ok { stroke: var(--ok); }
+  .flow-line.accent { stroke: var(--accent); }
+  .flow-line.dashed { stroke-dasharray: 5 4; }
+
+  .flow-label {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    fill: var(--ink-muted);
+  }
+
+  figcaption {
+    font-family: var(--font-display);
+    font-size: 0.92rem;
+    color: var(--ink-muted);
+    padding: 14px 6px 4px;
+    line-height: 1.5;
+  }
+
+  .term {
+    background: var(--term-bg);
+    color: var(--term-ink);
+    border-radius: 8px;
+    padding: 18px 20px;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    line-height: 1.7;
+    margin: 20px 0 32px;
+    max-width: 640px;
+    overflow-x: auto;
+  }
+
+  .term .fail { color: var(--fail); font-weight: 700; }
+  .term .ok { color: var(--term-accent); font-weight: 700; }
+
+  .status-pill {
+    display: inline-block;
+    font-family: var(--font-display);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin: 0 0 14px;
+  }
+  .status-pill.idea { background: var(--surface); color: var(--ink-muted); border: 1px solid var(--line-strong); }
+
+  @media (max-width: 640px) {
+    .page { padding: 40px 18px 64px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="prose">
+    <p class="eyebrow">KR260 Custom Accelerator — Future Directions</p>
+    <h1>Beyond Step 7</h1>
+    <p class="dek">Three ideas captured alongside the roadmap, not part of it — for after a small MLP is actually running end-to-end on hardware you built yourself.</p>
+  </div>
+
+  <div class="prose intro">
+    <p>None of this is scoped work. Steps 1 through 7 are the project; what follows are directions worth not losing, written down while they were fresh rather than left to depend on remembering a conversation. See <code>STATUS.md</code>'s "Future Ideas" section for the same material as plain notes.</p>
+  </div>
+
+  <hr class="rule">
+
+  <!-- ============ IDEA 1: DPU pan-tilt tracking ============ -->
+
+  <div class="prose">
+    <span class="status-pill idea">Idea</span>
+    <h2 class="act-head">A DPU-accelerated tracking camera</h2>
+    <p class="act-sub">Use AMD's prebuilt accelerator instead of one you wrote, for once.</p>
+    <p>Every step so far has been about building a custom RTL accelerator from scratch. This is the opposite exercise: the KR260 already has AMD's Deep-learning Processing Unit sitting on it, installed and unused — <code>pynq-dpu==2.5</code> is pulled in by <code>Kria-PYNQ</code>'s <code>install.sh</code> for the KR260 board flag, the same installer step 01 already ran. A webcam, a small pretrained detector, and two servos turn that into something that visibly does a thing in the room.</p>
+  </div>
+
+  <figure class="diagram">
+    <div class="diagram-scroll">
+      <svg class="flow" viewBox="0 0 1300 420" role="img" aria-label="Diagram: a USB3 webcam feeds frames to the DPU via pynq-dpu, which runs a small pretrained detector to find a person or ball. The bounding box position drives a PCA9685 I2C PWM board, which drives pan and tilt servos to keep the target centered. A later extension replaces the pan-tilt mount with a wheeled chassis that drives toward the target.">
+
+        <defs>
+          <marker id="fi-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--line-strong)"></path>
+          </marker>
+          <marker id="fi-arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"></path>
+          </marker>
+        </defs>
+
+        <g class="node">
+          <rect x="40" y="160" width="220" height="80" rx="8"></rect>
+          <text x="150" y="190" text-anchor="middle" class="title">USB3 UVC webcam</text>
+          <text x="150" y="210" text-anchor="middle" class="subtitle">plain v4l2/OpenCV capture</text>
+        </g>
+        <line x1="260" y1="200" x2="340" y2="200" class="flow-line" marker-end="url(#fi-arrow)"></line>
+
+        <g class="node accent">
+          <rect x="340" y="150" width="260" height="100" rx="8"></rect>
+          <text x="470" y="180" text-anchor="middle" class="title" style="font-weight:700;">DPU, via pynq-dpu</text>
+          <text x="470" y="200" text-anchor="middle" class="subtitle">already installed — step 01's</text>
+          <text x="470" y="216" text-anchor="middle" class="subtitle">Kria-PYNQ install.sh pulled it in</text>
+          <text x="470" y="236" text-anchor="middle" class="subtitle" style="font-family:var(--font-mono);">MobileNet-SSD / YOLO-tiny</text>
+        </g>
+        <line x1="600" y1="200" x2="680" y2="200" class="flow-line" marker-end="url(#fi-arrow)"></line>
+
+        <g class="node">
+          <rect x="680" y="160" width="220" height="80" rx="8"></rect>
+          <text x="790" y="190" text-anchor="middle" class="title">bounding box</text>
+          <text x="790" y="210" text-anchor="middle" class="subtitle">target position in frame</text>
+        </g>
+        <line x1="900" y1="200" x2="980" y2="200" class="flow-line" marker-end="url(#fi-arrow)"></line>
+
+        <g class="node ok">
+          <rect x="980" y="160" width="130" height="80" rx="8"></rect>
+          <text x="1045" y="190" text-anchor="middle" class="title" style="font-family:var(--font-mono);">PCA9685</text>
+          <text x="1045" y="210" text-anchor="middle" class="subtitle">I2C PWM driver</text>
+        </g>
+        <line x1="1110" y1="200" x2="1190" y2="200" class="flow-line" marker-end="url(#fi-arrow)"></line>
+
+        <g class="node ok">
+          <rect x="1190" y="160" width="90" height="80" rx="8"></rect>
+          <text x="1235" y="195" text-anchor="middle" class="title">pan /</text>
+          <text x="1235" y="212" text-anchor="middle" class="subtitle">tilt servos</text>
+        </g>
+
+        <line x1="150" y1="240" x2="150" y2="340" class="flow-line dashed"></line>
+        <line x1="150" y1="340" x2="1235" y2="340" class="flow-line dashed"></line>
+        <line x1="1235" y1="340" x2="1235" y2="240" class="flow-line dashed" marker-end="url(#fi-arrow-accent)"></line>
+        <text x="692" y="365" text-anchor="middle" class="flow-label">loop continues every frame — this is a control loop, not a one-shot pipeline</text>
+
+        <g class="node dashed">
+          <rect x="400" y="20" width="400" height="80" rx="8"></rect>
+          <text x="600" y="50" text-anchor="middle" class="title">later: wheeled chassis</text>
+          <text x="600" y="70" text-anchor="middle" class="subtitle">DC motors + H-bridge, drives toward the</text>
+          <text x="600" y="86" text-anchor="middle" class="subtitle">target instead of just panning/tilting</text>
+        </g>
+        <line x1="600" y1="100" x2="600" y2="150" class="flow-line dashed"></line>
+      </svg>
+    </div>
+    <figcaption>The DPU and its Python API are the easy part — they're already on the board from step 01. The actual new work is the servo/motor control layer, which is why the PCA9685 matters: Linux's software PWM has too much jitter for smooth servo motion, so driving servos from the KR260's GPIO directly is the mistake to avoid from the start.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <p>Hardware notes, given prior model-airplane building experience (comfortable with servos, light airframes, basic fabrication):</p>
+    <ul class="plain">
+      <li>Standard metal-gear micro servos (MG90S-class) for pan-tilt; build or 3D-print the bracket rather than buying a pre-made one.</li>
+      <li>DC gear motors + a simple dual H-bridge driver board for a driving chassis later; build the chassis rather than buying a turnkey kit.</li>
+      <li>Give motors/servos their own battery/BEC — their current draw can brown out the board if sharing its supply naively.</li>
+    </ul>
+    <p>Tradeoff against the main project: this leans on Xilinx's DPU IP and Vitis-AI tooling rather than hand-written RTL — a different skill than steps 1–7 exercise, much faster to a fun, demoable result, less "built from scratch."</p>
+  </div>
+
+  <hr class="rule">
+
+  <!-- ============ IDEA 2: RPU real-time control ============ -->
+
+  <div class="prose">
+    <span class="status-pill idea">Idea</span>
+    <h2 class="act-head">R5 (RPU) real-time control</h2>
+    <p class="act-sub">The other processor on this chip that nothing in this project has touched.</p>
+    <p>The Zynq UltraScale+ has two processing clusters, not one. This project uses the APU — the quad-core Cortex-A53 running the Ubuntu that PYNQ lives on, called "the PS" throughout <code>CLAUDE.md</code>. Sitting next to it, idle, is the RPU: a dual-core Cortex-R5F built for deterministic, real-time work, not Linux.</p>
+  </div>
+
+  <figure class="diagram">
+    <div class="diagram-scroll">
+      <svg class="flow" viewBox="0 0 1300 360" role="img" aria-label="Diagram: Linux on the APU loads real-time firmware onto an R5 core of the RPU via the OpenAMP/remoteproc kernel framework. The two cores then communicate over shared memory using RPMsg. The RPU runs a deterministic control loop — sensor polling or motor control — without depending on Linux's scheduler for timing.">
+
+        <defs>
+          <marker id="fi-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--line-strong)"></path>
+          </marker>
+        </defs>
+
+        <g class="node accent">
+          <rect x="60" y="60" width="340" height="110" rx="8"></rect>
+          <text x="230" y="92" text-anchor="middle" class="title" style="font-weight:700;">APU — Cortex-A53 ×4</text>
+          <text x="230" y="112" text-anchor="middle" class="subtitle">this project's "PS" — Ubuntu, PYNQ,</text>
+          <text x="230" y="128" text-anchor="middle" class="subtitle">everything built so far</text>
+          <text x="230" y="150" text-anchor="middle" class="subtitle" style="font-family:var(--font-mono);">Linux — not real-time</text>
+        </g>
+
+        <line x1="400" y1="100" x2="520" y2="100" class="flow-line" marker-end="url(#fi-arrow)"></line>
+        <text x="460" y="88" text-anchor="middle" class="flow-label">loads firmware</text>
+
+        <g class="node">
+          <rect x="520" y="60" width="260" height="110" rx="8"></rect>
+          <text x="650" y="95" text-anchor="middle" class="title" style="font-family:var(--font-mono);">OpenAMP / remoteproc</text>
+          <text x="650" y="115" text-anchor="middle" class="subtitle">Linux kernel framework —</text>
+          <text x="650" y="131" text-anchor="middle" class="subtitle">loads + starts firmware on an R5 core</text>
+          <text x="650" y="150" text-anchor="middle" class="subtitle">RPMsg: shared-memory messaging</text>
+        </g>
+
+        <line x1="780" y1="100" x2="900" y2="100" class="flow-line" marker-end="url(#fi-arrow)"></line>
+
+        <g class="node ok">
+          <rect x="900" y="60" width="340" height="110" rx="8"></rect>
+          <text x="1070" y="92" text-anchor="middle" class="title" style="font-weight:700;">RPU — Cortex-R5F ×2</text>
+          <text x="1070" y="112" text-anchor="middle" class="subtitle">idle today — real-time, bare-metal</text>
+          <text x="1070" y="128" text-anchor="middle" class="subtitle">or a small RTOS (FreeRTOS)</text>
+          <text x="1070" y="150" text-anchor="middle" class="subtitle" style="font-family:var(--font-mono);">deterministic timing guarantee</text>
+        </g>
+
+        <line x1="1070" y1="170" x2="1070" y2="260" class="flow-line" marker-end="url(#fi-arrow)"></line>
+        <g class="node dashed">
+          <rect x="900" y="262" width="340" height="80" rx="8"></rect>
+          <text x="1070" y="294" text-anchor="middle" class="title">sensor polling / motor control</text>
+          <text x="1070" y="314" text-anchor="middle" class="subtitle">timing Linux's scheduler can't guarantee</text>
+        </g>
+
+        <line x1="230" y1="170" x2="230" y2="260" class="flow-line dashed"></line>
+        <g class="node dashed">
+          <rect x="60" y="262" width="340" height="80" rx="8"></rect>
+          <text x="230" y="294" text-anchor="middle" class="title">requires Vitis</text>
+          <text x="230" y="314" text-anchor="middle" class="subtitle">a toolchain this project hasn't needed so far</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption>Relevant mainly if the pan-tilt/chassis idea above ever needs tighter timing than Python-on-Linux can give it — not scoped further than that; a possible answer if timing jitter becomes a real problem, not a plan in itself.</figcaption>
+  </figure>
+
+  <hr class="rule">
+
+  <!-- ============ IDEA 3: direct control + Ubuntu 24.04 ============ -->
+
+  <div class="prose">
+    <span class="status-pill idea">Idea</span>
+    <h2 class="act-head">Direct control, paired with an Ubuntu 24.04 move</h2>
+    <p class="act-sub">Two changes that turn out to be linked by necessity, not just preference.</p>
+    <p>Step 05 measured <code>~0.55ms</code> wall clock per call, regardless of transfer size — six PYNQ/Python calls at roughly 90µs each, dominating actual PL compute by two orders of magnitude. A lower-level driver (raw C against <code>/dev/uio</code>/mmap, or XRT's C++ API directly) would claw most of that back, if a future use case ever needs it badly enough to be worth leaving PYNQ's convenience behind.</p>
+    <p>Separately: a side project already updated a board's firmware and moved it to Ubuntu 24.04. That matters here because <code>Kria-PYNQ</code>'s own <code>install.sh</code> (v3.0) hard-gates on the Ubuntu release — it doesn't degrade gracefully, it exits.</p>
+  </div>
+
+  <div class="prose"><p style="margin:0 0 6px; font-family:var(--font-display); font-size:0.9rem; color:var(--ink-muted);"><code>install.sh</code>'s version check — a hard gate, not a soft warning:</p></div>
+  <div class="term">case $DISTRIB_RELEASE in
+<br>&nbsp;&nbsp;&nbsp;20.04) echo "...not compatible..."; exit 1 ;;
+<br>&nbsp;&nbsp;&nbsp;22.04) echo "...version match..." ;;
+<br>&nbsp;&nbsp;&nbsp;<span class="fail">*) echo "Incompatible version of Ubuntu..."; exit 1 ;;</span>
+<br>esac
+  </div>
+
+  <figure class="diagram">
+    <div class="diagram-scroll">
+      <svg class="flow" viewBox="0 0 1300 400" role="img" aria-label="Diagram: the plan is staged. Phase one finishes steps 1 through 7 on Kria-PYNQ and Ubuntu 22.04, the proven working path. Phase two moves to direct hardware control and Ubuntu 24.04 together, not separately, because Kria-PYNQ's installer refuses to run on any Ubuntu version other than 22.04, so bypassing PYNQ's installer entirely is what actually unlocks the newer Ubuntu release, rather than being just a performance choice.">
+
+        <defs>
+          <marker id="fi-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--line-strong)"></path>
+          </marker>
+          <marker id="fi-arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"></path>
+          </marker>
+        </defs>
+
+        <g class="node ok">
+          <rect x="60" y="60" width="440" height="130" rx="8"></rect>
+          <text x="280" y="92" text-anchor="middle" class="title" style="font-weight:700;">Phase 1 — now through step 7</text>
+          <text x="280" y="114" text-anchor="middle" class="subtitle">Kria-PYNQ + Ubuntu 22.04</text>
+          <text x="280" y="132" text-anchor="middle" class="subtitle">the proven, working path this whole</text>
+          <text x="280" y="148" text-anchor="middle" class="subtitle">project is documented against</text>
+          <text x="280" y="170" text-anchor="middle" class="subtitle" style="font-family:var(--font-mono);">don't destabilize mid-roadmap</text>
+        </g>
+
+        <line x1="500" y1="125" x2="620" y2="125" class="flow-line accent" marker-end="url(#fi-arrow-accent)"></line>
+        <text x="560" y="113" text-anchor="middle" class="flow-label">step 7 closes out</text>
+
+        <g class="node fail dashed">
+          <rect x="620" y="60" width="300" height="130" rx="8"></rect>
+          <text x="770" y="100" text-anchor="middle" class="title" style="font-family:var(--font-mono);">install.sh on 24.04</text>
+          <text x="770" y="124" text-anchor="middle" class="subtitle">"Incompatible version of Ubuntu"</text>
+          <text x="770" y="140" text-anchor="middle" class="subtitle">exits immediately — hard gate,</text>
+          <text x="770" y="156" text-anchor="middle" class="subtitle">not a soft warning</text>
+        </g>
+
+        <line x1="920" y1="125" x2="1000" y2="125" class="flow-line" marker-end="url(#fi-arrow)"></line>
+        <text x="960" y="113" text-anchor="middle" class="flow-label">sidestep</text>
+
+        <g class="node accent">
+          <rect x="1000" y="60" width="240" height="130" rx="8"></rect>
+          <text x="1120" y="92" text-anchor="middle" class="title" style="font-weight:700;">direct control</text>
+          <text x="1120" y="114" text-anchor="middle" class="subtitle">/dev/uio + mmap, or</text>
+          <text x="1120" y="130" text-anchor="middle" class="subtitle">XRT's C++ API</text>
+          <text x="1120" y="150" text-anchor="middle" class="subtitle" style="font-family:var(--font-mono);">never calls Kria-PYNQ's installer</text>
+        </g>
+
+        <line x1="1120" y1="190" x2="1120" y2="260" class="flow-line ok" marker-end="url(#fi-arrow)"></line>
+        <g class="node ok">
+          <rect x="930" y="262" width="380" height="80" rx="8"></rect>
+          <text x="1120" y="294" text-anchor="middle" class="title" style="font-weight:700;">Ubuntu 24.04, unblocked</text>
+          <text x="1120" y="314" text-anchor="middle" class="subtitle">the gate above never applies —</text>
+          <text x="1120" y="328" text-anchor="middle" class="subtitle" style="font-size:9.5px;">nothing here depends on Kria-PYNQ's venv</text>
+        </g>
+
+        <line x1="280" y1="190" x2="280" y2="260" class="flow-line dashed"></line>
+        <g class="node dashed">
+          <rect x="60" y="262" width="440" height="80" rx="8"></rect>
+          <text x="280" y="294" text-anchor="middle" class="title">~0.55ms/call overhead, measured</text>
+          <text x="280" y="314" text-anchor="middle" class="subtitle">step 05's own number — the secondary motive</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption>Phase 2's two changes aren't independent choices — direct control is <em>what makes</em> moving to Ubuntu 24.04 possible without waiting on (or fighting) Kria-PYNQ's installer, not merely a performance upgrade picked for its own sake.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <p>Not scoped further than this staging. See <code>STATUS.md</code>'s Future Ideas section for the plain-text version of all three, kept as the durable record.</p>
+  </div>
+
+</div>
+</body>
+</html>

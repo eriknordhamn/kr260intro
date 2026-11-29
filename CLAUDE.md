@@ -6,11 +6,18 @@
 - **SoC**: Zynq UltraScale+ MPSoC (ZU5EV)
   - PS (Processing System): Quad-core ARM Cortex-A53 running Ubuntu
   - PL (Programmable Logic): UltraScale+ FPGA fabric
-- **OS**: Ubuntu on the PS (ARM64)
+- **OS**: Ubuntu on the PS (ARM64). Two SD cards share one boot firmware:
+  - **Ubuntu 22.04 Desktop** (kernel 5.15) with Kria-PYNQ (PYNQ 3.0.1): steps 01–05 run here
+  - **Ubuntu 24.04 Server + desktop** (kernel 6.8): no PYNQ — Kria-PYNQ's installer refuses
+    anything but 22.04. Step 06's PYNQ-free driver is meant to run here too
+- **Boot firmware**: v1.05 in QSPI Image A (active), v1.04 in Image B. v1.08 broke PYNQ
+  `allocate()` on 22.04. Board-level setup, firmware, CMA and the two-card setup are documented
+  in the separate `kriasetup` repo (`docs/firmware-updates.md`, `docs/dual-sd.md`,
+  `docs/pynq.md`, `docs/cma.md`) — check there before debugging the board itself
 
 ## Project Goal
 
-Build a custom ML inference accelerator in the PL, driven from Python on the PS via PYNQ. Development is stepwise — each milestone is a working, testable system before moving to the next.
+Build a custom ML inference accelerator in the PL, driven from Python on the PS. Steps 01–05 use PYNQ; step 06 makes PYNQ optional (UIO + u-dma-buf + direct DMA registers), because Kria-PYNQ is tied to Ubuntu 22.04 (standard support ends 2027-04). Development is stepwise — each milestone is a working, testable system before moving to the next.
 
 ## Key Concepts
 
@@ -26,7 +33,7 @@ Build a custom ML inference accelerator in the PL, driven from Python on the PS 
 - **RTL**: Verilog or SystemVerilog
 - **Synthesis/Implementation**: Vivado 2025.1, installed at `/opt/Xilinx/2025.1/Vivado/`
 - **Simulation**: Vivado `xsim` (bundled with Vivado)
-- **PS software**: Python on Ubuntu ARM64 via PYNQ
+- **PS software**: Python on Ubuntu ARM64 — via PYNQ (steps 01–05), or system `python3` + numpy with UIO / u-dma-buf (step 06 onwards where possible)
 - **Integration**: PYNQ overlay flow (`.bit` + `.hwh`), Xilinx DMA IP
 
 To activate the toolchain in a shell session:
@@ -46,8 +53,9 @@ Key identifiers for the KR260:
 3. **DMA data path** — move a buffer PS→PL→PS via AXI DMA; validates bulk transfer
 4. **Compute kernel v1** — vector dot product or MAC array in RTL, driven by DMA, verified numerically from Python
 5. **Linear layer** — matrix-vector multiply; the core of a neural network dense layer
-6. **Activation + chaining** — ReLU (or similar) in PL, layer-to-layer data flow without returning to PS
-7. **ML inference** — run a small model (e.g. MLP) end-to-end on the accelerator from Python
+6. **UIO + DMA buffers** — drive step 05's bitstream without PYNQ: UIO register access, u-dma-buf buffers, AXI DMA registers by hand, bitstream via fpga_manager; runs on Ubuntu 22.04 and 24.04 (inserted 2026-11-29; later steps renumbered)
+7. **Activation + chaining** — ReLU (or similar) in PL, layer-to-layer data flow without returning to PS
+8. **ML inference** — run a small model (e.g. MLP) end-to-end on the accelerator from Python
 
 ## Vivado: CLI vs GUI
 
@@ -112,7 +120,7 @@ from the old script and the bitstream won't reflect the session at all.
 - `build.tcl` takes `-tclargs validate` to source the block design, validate, and stop — a ~1 minute check on a block-design change instead of a ~20 minute build. Run it on any exported or edited BD script before a full build
 - The block design's name must match `design_name` in that step's `build.tcl`; the build globs for `<design_name>.bd` and its `.hwh`
 - Bitstreams and `.hwh` files are build artifacts — generate locally, deploy to board manually or via script
-- Every board-side PYNQ script must run through `sw/run_pynq.sh`, not a bare `sudo .../python3`. `sudo` and systemd both skip the login-shell environment PYNQ depends on (`XILINX_XRT`, venv-first `PATH`) — see `docs/pynq-venv.md`. Deploy `run_pynq.sh` alongside each step's driver script and invoke it as `./run_pynq.sh <script.py>`.
+- Every board-side **PYNQ** script must run through `sw/run_pynq.sh`, not a bare `sudo .../python3`. `sudo` and systemd both skip the login-shell environment PYNQ depends on (`XILINX_XRT`, venv-first `PATH`) — see `docs/pynq-venv.md`. Deploy `run_pynq.sh` alongside each step's driver script and invoke it as `./run_pynq.sh <script.py>`. Exception: PYNQ-free scripts (step 06's `uio_dma_test.py`, `pl_clock.py`) run with system `python3` as root (`sudo python3 …`) and must not import `pynq`; they then work on both SD cards. See `spec/step06_uio_dma.md`
 - Any AXI DMA instance gets **Width of Buffer Length Register (`c_sg_length_width`) = 26**. The default is 14, i.e. a 16383-byte cap on a single transfer, and where `TLAST` delimits a packet that cap is hard — a packet cannot be split across two `transfer()` calls without ending it early. See `docs/xilinx-tools.md`
 - Export a block design with `write_bd_tcl -force <abs path>` from the GUI's Tcl Console, never the File → Export dialog. The dialog defaults to the project directory and has silently written there on two milestones while the repo path stayed empty
 - A board-side workaround must **report what it did**, on every path including the one where it does nothing. Two step-05 fixes for PYNQ's stale DMA ceiling failed identically and silently, costing three board round trips to distinguish "didn't apply" from "applied and didn't help"

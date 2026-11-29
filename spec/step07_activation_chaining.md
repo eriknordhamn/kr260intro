@@ -1,6 +1,6 @@
-# Step 06 — Activation + Chaining (DRAFT)
+# Step 07 — Activation + Chaining (DRAFT)
 
-Design spec for the step 06 kernel: ReLU in the PL, and layer-to-layer data
+Design spec for the step 07 kernel: ReLU in the PL, and layer-to-layer data
 flow that stays in the fabric instead of returning to the PS between layers.
 
 Status: **DRAFT — no RTL written.** Sections 1–3 are settled by the step 05
@@ -110,7 +110,7 @@ final output vector.
 Non-goals, deliberately: convolution, batching (one vector at a time),
 training or backprop, activations other than ReLU (a leaky variant is a
 parameter change, not a design change), weights persisting across
-invocations, and any change to the 8-lane int16 datapath. Step 07 runs a
+invocations, and any change to the 8-lane int16 datapath. Step 08 runs a
 real model on top of this; it should not need new RTL.
 
 ---
@@ -141,7 +141,7 @@ answer to hand to the PS, and an illegal input to the next layer, which
 needs **int16 operands**. So chaining cannot be added without deciding how a
 32/48-bit sum becomes a 16-bit activation. This is the change step 05's §10
 flagged as "the change that makes the accumulator's upper bits — and
-`prod2`'s signedness — observable", and it is the part of step 06 that can
+`prod2`'s signedness — observable", and it is the part of step 07 that can
 be numerically wrong in ways that simulate fine on small numbers.
 
 Proposed contract, per layer:
@@ -172,7 +172,7 @@ Points that need to be stated rather than assumed:
 - **`$signed` on both multiply operands is now load-bearing.** Step 05's
   mutation test showed an unsigned `prod2` *survives* because the upper bits
   are invisible at a 32-bit output. Shifting right makes them visible. The
-  step 06 testbench must kill that mutation.
+  step 07 testbench must kill that mutation.
 
 ---
 
@@ -270,7 +270,7 @@ int16 words at 1.6 GB/s. At that point weight-stationary caching (step 05
 
 ## 8. Verification plan
 
-Simulation, `sim/step06_.../tb_*.sv`, self-checking, one `=== TB PASS ===`
+Simulation, `sim/step07_.../tb_*.sv`, self-checking, one `=== TB PASS ===`
 line, following step 05's structure. Cases the step specifically needs:
 
 | Case | What it pins down |
@@ -328,7 +328,7 @@ The three candidates:
   the three.
 
 Recommendation: **AXI4-Lite.** The configuration is genuinely per-invocation
-control state, not data, and step 07 will want to change `SHIFT` per model
+control state, not data, and step 08 will want to change `SHIFT` per model
 without re-streaming a header. Step 02 already proved the path.
 
 **B. Fixed or per-layer `SHIFT`.** Per-layer is what real quantized models
@@ -344,7 +344,7 @@ model wants it (logits, argmax). Suggest the two-mode emit path.
 
 **D. Whether `MAX_N` still covers it.** With activations recirculating, the
 cache must hold the widest *intermediate* layer, not just the input. 4096 is
-almost certainly still fine for an MLP; confirm against the step 07 model
+almost certainly still fine for an MLP; confirm against the step 08 model
 before committing BRAM.
 
 **E. Whether to build the Zynq VIP block-design simulation now.** Deferred

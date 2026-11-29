@@ -1,13 +1,13 @@
-# Step 06 — Activation + Chaining — where work stopped
+# Step 07 — Activation + Chaining — where work stopped
 
-Session of 2026-08-20. Branch: `step/06-activation-chaining`, one commit
+Session of 2026-08-20. Branch: `step/07-activation-chaining`, one commit
 (`be85c8a`), clean tree. `main` is pushed and current at `4721617`.
 
 ## Done and committed
 
 - `spec/step04_dot_product.md` — backfill, **on `main` and pushed**. Closes
   the item carried over from step 05.
-- `spec/step06_activation_chaining.md` — draft spec, on this branch only.
+- `spec/step07_activation_chaining.md` — draft spec, on this branch only.
   §1–3 settled, §4–6 proposed, §10 open decisions.
 - `STATUS.md` — corrected the ~0.55 ms attribution (it is six PYNQ calls at
   ~90 µs each, measured *after* `allocate()`, so buffer reuse cannot amortise
@@ -15,7 +15,7 @@ Session of 2026-08-20. Branch: `step/06-activation-chaining`, one commit
 
 ## Not started
 
-Everything else. No RTL, no testbench, no TCL, no driver for step 06.
+Everything else. No RTL, no testbench, no TCL, no driver for step 07.
 
 ## Next commands
 
@@ -49,7 +49,13 @@ Run them before the RTL, so the win is attributed to the right change.
 
 ## Open thread from this session
 
-Step 04's spec §10 forward-references `spec/step06_activation_chaining.md`,
+**Renumbered 2026-11-29** (this was step 06, branch `step/06-activation-chaining`).
+Step 06 is now UIO + DMA buffers on `step/06-uio-dma`, which carries its own `TODO_NEXT.md`
+and the same renumbering in `CLAUDE.md`, `README.md` and `STATUS.md`. Expect conflicts in
+`STATUS.md` and `TODO_NEXT.md` when the second of the two branches merges into `main`;
+keep the step 06 renumbering text and the current step's handoff.
+
+Step 04's spec §10 forward-references `spec/step07_activation_chaining.md`,
 which does not exist on `main` until this branch merges. Intentional; soften
 it if the branch is going to sit for a while.
 

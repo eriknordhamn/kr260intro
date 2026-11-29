@@ -1,13 +1,17 @@
 # Project Status
 
-## Current Step: 06 — Activation + Chaining — NOT STARTED
+> **Renumbered 2026-11-29:** a new step 06 (UIO + DMA buffers, branch
+> `step/06-uio-dma`) was inserted. Activation + chaining is now step 07 and ML
+> inference step 08.
+
+## Step 07 — Activation + Chaining — NOT STARTED (draft spec)
 
 ReLU (or similar) in the PL, and layer-to-layer data flow that stays in the
 fabric instead of returning to the PS between layers. Step 05's timings make
 the case for it: every invocation costs ~0.55 ms of fixed host overhead
 regardless of size, so chaining is worth more than any kernel speedup.
 Draft design spec, including that argument in full and the decisions still
-open: `spec/step06_activation_chaining.md`.
+open: `spec/step07_activation_chaining.md`.
 
 ## Step 05 — Linear Layer — COMPLETE
 
@@ -648,7 +652,7 @@ sign-extending a negative product perturbs the 48-bit accumulator by exactly
 2**32, and the output beat is `acc[31:0]` — so the error lands entirely in
 bits the protocol already discards, and no black-box test can see it. The
 declaration was left correct anyway: it becomes load-bearing the moment a
-result is requantized with a right shift, which is what step 06/07 needs.
+result is requantized with a right shift, which is what step 07/07 needs.
 
 ### Implementation
 
@@ -749,7 +753,7 @@ cycle. The best figure measured was 15 MMAC/s against a ~800 MMAC/s kernel
 ceiling.
 
 This is the single most useful number step 05 produced, and it points
-straight at step 06: chaining layers in the fabric, so one host round trip
+straight at step 07: chaining layers in the fabric, so one host round trip
 covers a whole network rather than one layer, is worth far more than any
 amount of kernel optimisation.
 
@@ -759,14 +763,14 @@ amount of kernel optimisation.
 
 | # | Goal |
 |---|------|
-| 7 | ML inference — full MLP end-to-end |
+| 8 | ML inference — full MLP end-to-end |
 
 ---
 
-## Future Ideas (beyond step 7)
+## Future Ideas (beyond step 8)
 
 Not part of the current roadmap — captured so they aren't lost, to revisit
-once step 7 closes out this project's stated goal.
+once step 8 closes out this project's stated goal.
 
 ### DPU-accelerated object-tracking pan-tilt camera
 

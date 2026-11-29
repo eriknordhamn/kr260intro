@@ -16,10 +16,11 @@ Custom ML inference accelerator for the Xilinx Kria KR260, driven from Python on
 | 1 | ✅ Done | `step/01-environment` | Hello overlay — PS-only bitstream loads via PYNQ, validates toolchain |
 | 2 | ✅ Done | `step/02-axi-lite-echo` | Echo register in PL, read/write from Python |
 | 3 | ✅ Done | `step/03-dma-loopback` | Move buffers PS→PL→PS via AXI DMA |
-| 4 | 🔨 In progress | `step/04-dot-product` | Vector dot product kernel in RTL, verified from Python |
-| 5 | | `step/05-linear-layer` | Matrix-vector multiply (dense layer) |
-| 6 | | `step/06-activation` | ReLU in PL, layer-to-layer chaining |
-| 7 | | `step/07-ml-inference` | Full MLP inference end-to-end |
+| 4 | ✅ Done | `step/04-dot-product` | Vector dot product kernel in RTL, verified from Python |
+| 5 | ✅ Done | `step/05-linear-layer` | Matrix-vector multiply (dense layer) |
+| 6 | 🔨 In progress | `step/06-uio-dma` | Step 05 driven without PYNQ: UIO, u-dma-buf, DMA registers, fpga_manager |
+| 7 | | `step/07-activation` | ReLU in PL, layer-to-layer chaining |
+| 8 | | `step/08-ml-inference` | Full MLP inference end-to-end |
 
 See `STATUS.md` for detailed build/deploy walkthroughs and issue logs for each completed step.
 

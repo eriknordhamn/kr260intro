@@ -1,6 +1,18 @@
 # Project Status
 
-## Current Step: 06 — Activation + Chaining — NOT STARTED
+> **Renumbered 2026-11-29:** a new step 06 (UIO + DMA buffers) was inserted.
+> Activation + chaining is now step 07 and ML inference step 08; references in
+> earlier sections were updated to the new numbers.
+
+## Current Step: 06 — UIO + DMA buffers — IN PROGRESS (written, not yet run)
+
+Step 05's bitstream driven without PYNQ: UIO register access, `u-dma-buf`
+buffers, the AXI DMA's registers by hand, and bitstream loading through
+`fpga_manager`. Why: Kria-PYNQ supports Ubuntu 22.04 only, and the board now
+also has a 24.04 card. Contract: `spec/step06_uio_dma.md`. Where work stands:
+`TODO_NEXT.md`.
+
+## Step 07 — Activation + Chaining — NOT STARTED
 
 ReLU (or similar) in the PL, and layer-to-layer data flow that stays in the
 fabric instead of returning to the PS between layers. Step 05's timings make
@@ -646,7 +658,7 @@ sign-extending a negative product perturbs the 48-bit accumulator by exactly
 2**32, and the output beat is `acc[31:0]` — so the error lands entirely in
 bits the protocol already discards, and no black-box test can see it. The
 declaration was left correct anyway: it becomes load-bearing the moment a
-result is requantized with a right shift, which is what step 06/07 needs.
+result is requantized with a right shift, which is what step 07/08 needs.
 
 ### Implementation
 
@@ -747,7 +759,7 @@ cycle. The best figure measured was 15 MMAC/s against a ~800 MMAC/s kernel
 ceiling.
 
 This is the single most useful number step 05 produced, and it points
-straight at step 06: chaining layers in the fabric, so one host round trip
+straight at step 07: chaining layers in the fabric, so one host round trip
 covers a whole network rather than one layer, is worth far more than any
 amount of kernel optimisation.
 
@@ -757,14 +769,15 @@ amount of kernel optimisation.
 
 | # | Goal |
 |---|------|
-| 7 | ML inference — full MLP end-to-end |
+| 7 | Activation + chaining (see above) |
+| 8 | ML inference — full MLP end-to-end |
 
 ---
 
-## Future Ideas (beyond step 7)
+## Future Ideas (beyond step 8)
 
 Not part of the current roadmap — captured so they aren't lost, to revisit
-once step 7 closes out this project's stated goal.
+once step 8 closes out this project's stated goal.
 
 ### DPU-accelerated object-tracking pan-tilt camera
 

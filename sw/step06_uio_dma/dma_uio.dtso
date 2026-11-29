@@ -1,0 +1,20 @@
+// Step 06: expose the step 05 AXI DMA's register window as a UIO device.
+// The Kria Ubuntu kernel command line already carries
+// uio_pdrv_genirq.of_id=generic-uio, so a node with this compatible string
+// is bound by uio_pdrv_genirq and shows up as /dev/uioN.
+// No interrupt is wired: the driver polls DMASR (spec section 6).
+// Compile on the board: dtc -@ -I dts -O dtb -o dma_uio.dtbo dma_uio.dtso
+/dts-v1/;
+/plugin/;
+
+/ {
+	fragment@0 {
+		target-path = "/";
+		__overlay__ {
+			step06-dma@a0000000 {
+				compatible = "generic-uio";
+				reg = <0x0 0xa0000000 0x0 0x10000>;
+			};
+		};
+	};
+};

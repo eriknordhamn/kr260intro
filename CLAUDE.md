@@ -46,8 +46,9 @@ Key identifiers for the KR260:
 3. **DMA data path** — move a buffer PS→PL→PS via AXI DMA; validates bulk transfer
 4. **Compute kernel v1** — vector dot product or MAC array in RTL, driven by DMA, verified numerically from Python
 5. **Linear layer** — matrix-vector multiply; the core of a neural network dense layer
-6. **Activation + chaining** — ReLU (or similar) in PL, layer-to-layer data flow without returning to PS
-7. **ML inference** — run a small model (e.g. MLP) end-to-end on the accelerator from Python
+6. **UIO + DMA buffers** — drive step 05's bitstream without PYNQ: UIO register access, u-dma-buf buffers, AXI DMA registers by hand, bitstream via fpga_manager; runs on Ubuntu 22.04 and 24.04 (inserted 2026-11-29; later steps renumbered)
+7. **Activation + chaining** — ReLU (or similar) in PL, layer-to-layer data flow without returning to PS
+8. **ML inference** — run a small model (e.g. MLP) end-to-end on the accelerator from Python
 
 ## Vivado: CLI vs GUI
 

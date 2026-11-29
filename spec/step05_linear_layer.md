@@ -290,7 +290,7 @@ benign, for the reason recorded in `docs/xilinx-tools.md`.
 ## 10. Known limits and what comes next
 
 - **Truncation, not requantization.** A real quantized layer rescales with a
-  right shift and saturates; this one truncates. Step 06/07 will need the
+  right shift and saturates; this one truncates. Step 07/08 will need the
   shift, and that is the change that makes the accumulator's upper bits —
   and `prod2`'s signedness — observable.
 - **No weight reuse.** Every invocation re-streams all of `W`. A

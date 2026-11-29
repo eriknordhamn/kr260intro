@@ -11,7 +11,7 @@ during step 05, so this document was written after the fact, from the RTL,
 the testbench, the driver, and the step 04 walkthrough in `STATUS.md`. It
 describes the design as built and hardware-verified; nothing here is a
 proposal. It exists because step 04's packet protocol is the direct ancestor
-of step 05's and of step 06's chaining, and that reasoning was otherwise
+of step 05's and of step 07's chaining, and that reasoning was otherwise
 recorded only as build narrative.
 
 ---
@@ -296,10 +296,10 @@ Written up in `docs/xilinx-tools.md`.
 - **One MAC per cycle at best.** Answered by step 05's 8 int16 lanes in a
   128-bit beat.
 - **Truncation, not requantization.** Still true in step 05, and it becomes
-  load-bearing in step 06: chaining layers means a layer's output must be
+  load-bearing in step 07: chaining layers means a layer's output must be
   a legal *input* operand, which forces a rescaling shift and saturation.
-  See `spec/step06_activation_chaining.md` §4.
+  See `spec/step07_activation_chaining.md` §4.
 - **One host round trip per dot product.** Invisible at step 04's scale and
   never measured here; step 05 measured it at ~0.55 ms and it turned out to
-  dominate everything. That measurement is what step 06 is organised
+  dominate everything. That measurement is what step 07 is organised
   around.

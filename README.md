@@ -34,6 +34,7 @@ Not step-specific — written once, reused across milestones.
 | `docs/board-setup.md` | Getting the KR260 to a working PYNQ install |
 | `docs/pynq-venv.md` | Why board-side scripts must run through `sw/run_pynq.sh` |
 | `docs/jupyter-and-pynq-background.md` | Background on Jupyter/PYNQ and PYNQ's design intent |
+| `docs/linux-stack.md` | How Linux fits between Python and the PL: device tree, drivers, CMA, XRT/`zocl`, PYNQ vs UIO/u-dma-buf |
 | `docs/vivado-flow.html` | The RTL → bitstream → overlay pipeline, diagrammed |
 
 ## Repository Layout

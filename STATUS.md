@@ -1,13 +1,20 @@
 # Project Status
 
-## Current Step: 06 — UIO + DMA buffers — NOT STARTED
+## Current Step: 06 — UIO + DMA buffers — IN PROGRESS on `step/06-uio-dma`
 
 Drive the PL without PYNQ (UIO, u-dma-buf, AXI DMA registers by hand,
 bitstream via fpga_manager / `xmutil loadapp`), so it runs on both the
 Ubuntu 22.04 and 24.04 cards. Inserted 2026-11-29; "Activation + Chaining"
-moved to step 07 (see `CLAUDE.md` → Development Milestones).
+moved to step 07 (see `CLAUDE.md` → Development Milestones). The work
+(spec, driver, scripts, `TODO_NEXT.md`) is on branch `step/06-uio-dma`,
+written but not yet run on the board.
 
 ### Planning notes (2026-11-30, not yet tried)
+
+Written on `main` without having seen the branch. The branch hand-writes
+`sw/step06_uio_dma/dma_uio.dtso` and builds the `.bin` with bootgen
+(`make bin_step06`); the notes below are an alternative to compare against,
+not a replacement.
 
 - **Warm-up: step 02's echo register first.** One AXI-Lite register at
   `0xA0000000`, no DMA, so it tests the load path and UIO mapping on their

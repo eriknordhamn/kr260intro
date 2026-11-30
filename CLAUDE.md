@@ -33,6 +33,7 @@ Build a custom ML inference accelerator in the PL, driven from Python on the PS.
 - **RTL**: Verilog or SystemVerilog
 - **Synthesis/Implementation**: Vivado 2025.1, installed at `/opt/Xilinx/2025.1/Vivado/`
 - **Simulation**: Vivado `xsim` (bundled with Vivado)
+- **Vitis 2025.1** is also installed on the PC: used for the device-tree generator (`.xsa` → `pl.dtsi`) from step 06 on
 - **PS software**: Python on Ubuntu ARM64 — via PYNQ (steps 01–05), or system `python3` + numpy with UIO / u-dma-buf (step 06 onwards where possible)
 - **Integration**: PYNQ overlay flow (`.bit` + `.hwh`), Xilinx DMA IP
 

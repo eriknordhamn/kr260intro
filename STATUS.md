@@ -1,11 +1,38 @@
 # Project Status
 
-## Current Step: 06 — Activation + Chaining — NOT STARTED
+## Current Step: 06 — UIO + DMA buffers — NOT STARTED
 
-ReLU (or similar) in the PL, and layer-to-layer data flow that stays in the
-fabric instead of returning to the PS between layers. Step 05's timings make
-the case for it: every invocation costs ~0.55 ms of fixed host overhead
-regardless of size, so chaining is worth more than any kernel speedup.
+Drive the PL without PYNQ (UIO, u-dma-buf, AXI DMA registers by hand,
+bitstream via fpga_manager / `xmutil loadapp`), so it runs on both the
+Ubuntu 22.04 and 24.04 cards. Inserted 2026-11-29; "Activation + Chaining"
+moved to step 07 (see `CLAUDE.md` → Development Milestones).
+
+### Planning notes (2026-11-30, not yet tried)
+
+- **Warm-up: step 02's echo register first.** One AXI-Lite register at
+  `0xA0000000`, no DMA, so it tests the load path and UIO mapping on their
+  own before step 05's DMA adds buffers and cache coherence. Keep it next to
+  the PYNQ version (e.g. `sw/step02_axi_lite_echo/echo_test_nopynq.py`) so
+  both stay runnable.
+- **Bitstream `.bin`:** add `write_bitstream -bin_file` to `build.tcl`. If
+  the FPGA manager rejects it, use `bootgen -arch zynqmp -image x.bif
+  -process_bitstream bin` (the path AMD's Kria docs use). Both come with Vivado.
+- **Device-tree overlay `.dtbo`: generate it, don't hand-write it.** The PC
+  has **Vitis 2025.1** as well as Vivado. Export
+  `write_hw_platform -fixed -include_bit <design>.xsa` from `build.tcl`, then
+  run the Vitis device-tree generator (SDT flow: `sdtgen` + `lopper`; or XSCT
+  `createdts -overlay`) to get `pl.dtsi`, with addresses and PL clocks taken
+  from the design. Then change the custom IP's `compatible` to
+  `"generic-uio"` with a scripted `sed`. The 22.04 card's cmdline has
+  `uio_pdrv_genirq.of_id=generic-uio`; check the 24.04 card has it too.
+  Compile on the board: `dtc -@ -O dtb -o pl.dtbo pl.dtsi`.
+- **Board app folder:** `/lib/firmware/xilinx/<app>/` with the `.bin`,
+  `.dtbo` and `shell.json` (`{"shell_type":"XRT_FLAT","num_slots":"1"}`), then
+  `sudo xmutil unloadapp && sudo xmutil loadapp <app>`. Unload before
+  switching between this and a PYNQ `Overlay`.
+- Checked on the 22.04 card on 2026-11-30: `xmutil`, `fpgautil`, `dtc`, the
+  `uio_pdrv_genirq` module and the `generic-uio` boot argument are all
+  present. Not checked on the 24.04 card yet.
 
 ## Step 05 — Linear Layer — COMPLETE
 

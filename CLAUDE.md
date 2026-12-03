@@ -9,7 +9,8 @@
 - **OS**: Ubuntu on the PS (ARM64). Two SD cards share one boot firmware:
   - **Ubuntu 22.04 Desktop** (kernel 5.15) with Kria-PYNQ (PYNQ 3.0.1): steps 01–05 run here
   - **Ubuntu 24.04 Server + desktop** (kernel 6.8): no PYNQ — Kria-PYNQ's installer refuses
-    anything but 22.04. Step 06's PYNQ-free driver is meant to run here too
+    anything but 22.04. Step 06's PYNQ-free driver should run here too, but is untested: the
+    project stays on the 22.04 card until step 08 (decided 2026-12-03)
 - **Boot firmware**: v1.05 in QSPI Image A (active), v1.04 in Image B. v1.08 broke PYNQ
   `allocate()` on 22.04. Board-level setup, firmware, CMA and the two-card setup are documented
   in the separate `kriasetup` repo (`docs/firmware-updates.md`, `docs/dual-sd.md`,
@@ -120,7 +121,8 @@ from the old script and the bitstream won't reflect the session at all.
 - `build.tcl` takes `-tclargs validate` to source the block design, validate, and stop — a ~1 minute check on a block-design change instead of a ~20 minute build. Run it on any exported or edited BD script before a full build
 - The block design's name must match `design_name` in that step's `build.tcl`; the build globs for `<design_name>.bd` and its `.hwh`
 - Bitstreams and `.hwh` files are build artifacts — generate locally, deploy to board manually or via script
-- Every board-side **PYNQ** script must run through `sw/run_pynq.sh`, not a bare `sudo .../python3`. `sudo` and systemd both skip the login-shell environment PYNQ depends on (`XILINX_XRT`, venv-first `PATH`) — see `docs/pynq-venv.md`. Deploy `run_pynq.sh` alongside each step's driver script and invoke it as `./run_pynq.sh <script.py>`. Exception: PYNQ-free scripts (step 06's `uio_dma_test.py`, `pl_clock.py`) run with system `python3` as root (`sudo python3 …`) and must not import `pynq`; they then work on both SD cards. See `spec/step06_uio_dma.md`
+- Every board-side **PYNQ** script must run through `sw/run_pynq.sh`, not a bare `sudo .../python3`. `sudo` and systemd both skip the login-shell environment PYNQ depends on (`XILINX_XRT`, venv-first `PATH`) — see `docs/pynq-venv.md`. Deploy `run_pynq.sh` alongside each step's driver script and invoke it as `./run_pynq.sh <script.py>`. Exception: PYNQ-free scripts (step 06's `uio_dma_test.py`, `pl_clock.py`, `ps_port_width.py`) run with system `python3` as root (`sudo python3 …`) and must not import `pynq`. See `spec/step06_uio_dma.md`
+- PS-side state the bitstream can't carry, on firmware v1.05: **without PYNQ**, the PS master port width (`AFI_FS`) must be set by `ps_port_width.py`. PYNQ's base overlay `pynq.dtbo` sets it, and also provides the `fabric` UIO node; it's inserted after boot, so don't rely on either. **With PYNQ**, the PL clock comes out at 150 MHz for a 100 MHz design, because PYNQ writes the `.hwh` divisors against the firmware's 1500 MHz IOPLL. Check `pl_clock.py`'s `VERDICT:` after any load. See `spec/step06_uio_dma.md` §4
 - Any AXI DMA instance gets **Width of Buffer Length Register (`c_sg_length_width`) = 26**. The default is 14, i.e. a 16383-byte cap on a single transfer, and where `TLAST` delimits a packet that cap is hard — a packet cannot be split across two `transfer()` calls without ending it early. See `docs/xilinx-tools.md`
 - Export a block design with `write_bd_tcl -force <abs path>` from the GUI's Tcl Console, never the File → Export dialog. The dialog defaults to the project directory and has silently written there on two milestones while the repo path stayed empty
 - A board-side workaround must **report what it did**, on every path including the one where it does nothing. Two step-05 fixes for PYNQ's stale DMA ceiling failed identically and silently, costing three board round trips to distinguish "didn't apply" from "applied and didn't help"

@@ -8,7 +8,8 @@ therefore a *driver* spec: the contract the PS side must meet, and why it is sha
 **Goal:** run step 05's eleven test cases, bit-identical inputs and results, with no PYNQ in
 the process that drives the hardware. This makes the stack independent of Kria-PYNQ, which
 supports Ubuntu 22.04 only (`install.sh` refuses anything else; Ubuntu 22.04 standard support
-ends 2027-04). The same driver is meant to run on the Ubuntu 24.04 card.
+ends 2027-04). The driver doesn't depend on 22.04, but it has only been run there: the project
+stays on the 22.04 card until step 08 (decided 2026-12-03), so the 24.04 run is deferred.
 
 **Non-goals:** new RTL; interrupts (polling only); scatter-gather; cached buffers with explicit
 sync (§6); performance beyond reporting the per-call time; a reusable library.
@@ -17,6 +18,7 @@ sync (§6); performance beyond reporting the per-call time; a reusable library.
 | PYNQ | Step 06 | Why it's needed |
 |---|---|---|
 | `Overlay()` loads `.bit`, sets PL clocks from `.hwh` | Stage A: PYNQ still loads it (`load_overlay_pynq.py`). Stage B: `fpga_manager` (`load_bitstream.sh`) | §4 |
+| PYNQ's base overlay `pynq.dtbo` (`afi0`) sets the PS port widths | `ps_port_width.py`, run by `load_bitstream.sh` | §4 |
 | `ol.axi_dma_0` register access (`MMIO`) | UIO node from a device-tree overlay (`dma_uio.dtso`), `mmap` of `/dev/uioN`; `/dev/mem` fallback | §3 |
 | `allocate()` (XRT/`zocl` BO from CMA) | `u-dma-buf` module: `/dev/udmabufN` + `phys_addr` in sysfs | §5 |
 | `transfer()` / `wait()` | AXI DMA simple-mode registers (PG021) | §3 |
@@ -29,6 +31,13 @@ sync (§6); performance beyond reporting the per-call time; a reusable library.
 - UIO: `generic-uio` node at that address. The Kria kernel command line already has
   `uio_pdrv_genirq.of_id=generic-uio`. The driver finds the UIO device whose `map0` address
   matches, rather than trusting `uioN` numbering.
+  - PYNQ's base overlay (`/usr/local/share/pynq-venv/pynq-dts/pynq.dtbo`, inserted by
+    `insert_dtbo.py`) already carries such a node, `fabric@A0000000`, wired to PL interrupt
+    GIC SPI 0x59. When that overlay is present the driver uses it, and `uio_overlay.sh` adds a
+    second, unused node at the same address. Without it (PYNQ's overlay removed, or a card
+    with no PYNQ), `dma_uio.dtso` is what provides the UIO device. It stays.
+  - `dtc` warns about `reg` cells when compiling `dma_uio.dtso`, because it can't see the
+    target's `#address-cells`/`#size-cells`. The applied node has the right address and size.
 - Every register access is one aligned 32-bit load/store (numpy `uint32` view of the mmap).
   Slicing the `mmap` object copies bytes and may issue narrower accesses.
 - Sequence per layer (same as step 05, spec/step05_linear_layer.md §3):
@@ -66,6 +75,26 @@ sync (§6); performance beyond reporting the per-call time; a reusable library.
       Zynq PS IOPLL to match the firmware (1500 MHz) so the `.hwh` carries 15 × 1, or set
       `pynq.Clocks.fclk0_mhz = 100` after `Overlay()`, which derives divisors from the real
       PLL. Not decided; it belongs to whichever step next builds or loads through PYNQ.
+  - **PS master port width.** `M_AXI_HPM0_FPD` is 128-bit in the block design, but its
+    PS-side width is a PS register (FPD_SLCR `AFI_FS` bits [9:8]: 0/1/2 = 32/64/128) that
+    the bitstream can't set. Boot firmware v1.05 leaves it at 32 (`AFI_FS=0x0`). What sets
+    it to 128 on a PYNQ card is PYNQ's base overlay: `pynq.dtbo` has an `afi0` node
+    (`xlnx,afi-fpga`, `config-afi`), and applying it programs the port widths. That overlay
+    is inserted after boot by `insert_dtbo.py`, so whether `AFI_FS` is already right when
+    `load_bitstream.sh` runs depends on timing. One boot read `0x0`, another `0x200`.
+    A plain `fpga_manager` load doesn't touch it. At 32 bits, an
+    AXI-Lite write reaches only registers in the first 32-bit lane of each 128-bit word.
+    The DMA's `DMACR` (0x00, 0x30) works, so reset and run look fine, but SA/DA/LENGTH are
+    lost, and the first transfer times out with `DMASR=0`: no error bits, nothing halted.
+    `load_bitstream.sh` runs `ps_port_width.py`, which sets bits [9:8] = 2 if needed and
+    reports the old and new values, or that nothing was written. `uio_dma_test.py` refuses to run unless HPM0 is 128-bit. HPC0, the
+    DMA's memory port (AFIFM `RDCTRL`/`WRCTRL` = `0x3B0`), is already 128-bit from the
+    firmware and is only reported. Note the two registers encode width in opposite
+    directions: `AFI_FS` 0 = 32-bit, AFIFM 0 = 128-bit. Found and verified 2026-12-03,
+    stage B, with PYNQ's overlay removed (`rmdir .../overlays/pynq`) and `AFI_FS` forced
+    back to `0x0`.
+    - Rejected: a 32-bit `M_AXI_HPM0` in the BD. That would remove the dependency, but it
+      changes step 05's bitstream, which step 06 deliberately reuses unchanged.
   - An `xmutil` app (`k26-starter-kits`) may own the PL at boot; unload it first.
   - Production-style alternative, not used here: `xmutil loadapp` with an app directory
     (`.bit.bin` + `.dtbo` + `shell.json`) whose overlay carries both the fpga-region and the
@@ -96,11 +125,25 @@ buffers, irrelevant at these sizes. Alternative for later: cached mapping plus e
   reference with 32-bit truncation. Prints `PASS <case>` lines and `Step 06 PASS`.
 - Per-call time is printed; compare with step 05's ~0.55 ms per call (spec/step05 §8). Most of
   step 05's overhead was Python-side PYNQ calls, so a drop is expected but not a goal.
-- Order of runs: stage A on 22.04 (with and without the UIO overlay, i.e. both register
-  paths), stage B on 22.04, then stage B on the 24.04 card.
+  Measured: 0.07–0.10 ms per layer, the same at 150 MHz (stage A) and 100 MHz (stage B), so
+  still software-bound, but 5–7× less than through PYNQ.
+- Runs done 2026-12-03, all on the 22.04 card, all `Step 06 PASS`:
+  | Load | PS port width | Registers via |
+  |---|---|---|
+  | PYNQ (stage A), pl_clk0 150 MHz | set by `pynq.dtbo` | UIO `fabric` (PYNQ's) |
+  | `fpga_manager` (stage B), 100 MHz | `AFI_FS` written by hand | UIO `fabric` (PYNQ's) |
+  | `fpga_manager`, 100 MHz | already set by `pynq.dtbo` | UIO `fabric` (PYNQ's) |
+  | `fpga_manager`, 100 MHz, PYNQ overlay removed | set by `ps_port_width.py` | `/dev/mem` |
+  | same | same | UIO `step06-dma` (`dma_uio.dtso`) |
+
+  The width check was seen refusing at `AFI_FS=0x0`. The 24.04 run is deferred (§1).
 
 ## 8. Known limits
 - Polling, no interrupts. A UIO interrupt (`interrupts` in the overlay, `read()` on
   `/dev/uioN`) is the next refinement.
 - Buffers are fixed at module load.
 - PYNQ loads put pl_clk0 at 150 MHz on firmware v1.05; stage B relies on the firmware's 100 MHz (§4).
+- Stage B depends on `ps_port_width.py` setting HPM0 to 128-bit after every boot (§4).
+- On a PYNQ card, PYNQ's base overlay is inserted after boot and can land before or after
+  `load_bitstream.sh`. Both orders are handled (the UIO lookup is by address, and the width is
+  set if needed), but what is in place before the load varies from boot to boot.

@@ -18,6 +18,8 @@ replaced by the kernel interface underneath it:
 
 Bitstream loading is NOT done here; see spec/step06_uio_dma.md section 4
 (stage A: PYNQ loads it; stage B: fpga_manager, load_bitstream.sh).
+Neither is the PS master port width (ps_port_width.py); it is checked here,
+because at the wrong width DMA transfers time out with no error bits.
 
 Run as root with the system Python (numpy only, no PYNQ venv needed):
     sudo python3 uio_dma_test.py
@@ -56,6 +58,21 @@ SR_ERRORS = 0x70      # DMAIntErr | DMASlvErr | DMADecErr
 SR_IOC = 1 << 12      # write 1 to clear
 
 TIMEOUT_S = 1.0
+
+# --- PS master port width, FPD_SLCR AFI_FS bits [9:8] (2 = 128-bit) ---------
+AFI_FS = 0xFD615000
+
+
+def check_hpm0_width():
+    fd = os.open("/dev/mem", os.O_RDONLY | os.O_SYNC)
+    m = mmap.mmap(fd, 0x1000, mmap.MAP_SHARED, mmap.PROT_READ, offset=AFI_FS)
+    v = int.from_bytes(m[0:4], "little")
+    m.close()
+    os.close(fd)
+    if (v >> 8) & 0x3 != 2:
+        sys.exit(f"AFI_FS=0x{v:X}: M_AXI_HPM0_FPD is not 128-bit, so DMA register "
+                 "writes would be lost. Run: sudo python3 ps_port_width.py")
+    print(f"PS port: AFI_FS=0x{v:X}, M_AXI_HPM0_FPD 128-bit")
 
 
 # --- Register window: UIO, else /dev/mem -----------------------------------
@@ -228,6 +245,7 @@ def run_layer(dma, bufs, x, w):
 def main():
     if os.geteuid() != 0:
         sys.exit("run as root: sudo python3 uio_dma_test.py")
+    check_hpm0_width()
     dma = Dma(Regs())
     bufs = (UdmaBuf("udmabuf0"), UdmaBuf("udmabuf1"), UdmaBuf("udmabuf2"))
 

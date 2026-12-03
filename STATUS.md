@@ -4,20 +4,27 @@
 > Activation + chaining is now step 07 and ML inference step 08; references in
 > earlier sections were updated to the new numbers.
 
-## Current Step: 06 — UIO + DMA buffers — IN PROGRESS (written, not yet run)
-
-Step 05's bitstream driven without PYNQ: UIO register access, `u-dma-buf`
-buffers, the AXI DMA's registers by hand, and bitstream loading through
-`fpga_manager`. Why: Kria-PYNQ supports Ubuntu 22.04 only, and the board now
-also has a 24.04 card. Contract: `spec/step06_uio_dma.md`. Where work stands:
-`TODO_NEXT.md`.
-
-## Step 07 — Activation + Chaining — NOT STARTED
+## Current Step: 07 — Activation + Chaining — NOT STARTED
 
 ReLU (or similar) in the PL, and layer-to-layer data flow that stays in the
 fabric instead of returning to the PS between layers. Step 05's timings make
 the case for it: every invocation costs ~0.55 ms of fixed host overhead
 regardless of size, so chaining is worth more than any kernel speedup.
+Step 06 cut that to ~0.08 ms without PYNQ, and it is still overhead.
+
+Before its first PYNQ load, step 07 must fix the PL clock: PYNQ sets 150 MHz
+on this board's firmware (see step 06 below, and `spec/step06_uio_dma.md` §4).
+
+## Step 06 — UIO + DMA buffers — COMPLETE
+
+Step 05's bitstream, unchanged, driven without PYNQ: UIO register access,
+`u-dma-buf` buffers, the AXI DMA's registers by hand, and bitstream loading
+through `fpga_manager`. Verified on the KR260 (22.04 card) through every path
+the driver has: `uio_dma_test.py` printed `Step 06 PASS`, the same eleven
+cases as step 05, at 0.07–0.10 ms per layer against step 05's ~0.55 ms. It
+turned up two things PYNQ had been doing silently, one of them wrongly: the
+PL clock (150 MHz instead of 100) and the PS master port width. Contract:
+`spec/step06_uio_dma.md`; the walkthrough below covers what happened.
 
 ## Step 05 — Linear Layer — COMPLETE
 
@@ -28,6 +35,12 @@ AXI4-Lite interface. Built, deployed and verified on the KR260:
 `linear_layer_test.py` printed `Step 05 PASS` across eleven cases. The
 design contract is `spec/step05_linear_layer.md`; the walkthrough below
 covers what happened building it.
+
+**Correction found in step 06:** those board runs were at **150 MHz**, not
+the 100 MHz the design was timed for (WNS +2.0 ns, fmax ≈ 125 MHz). PYNQ
+copies the `.hwh` clock divisors, which assume a 1000 MHz IOPLL; boot
+firmware v1.05 runs the IOPLL at 1500 MHz. They passed on margin that isn't
+guaranteed. Step 06 has since run the same bitstream at the correct 100 MHz.
 
 ## Step 04 — Dot Product Kernel — COMPLETE
 
@@ -227,6 +240,19 @@ proof. If it recurs, grab that line first. The standing recommendation —
 now in `docs/board-setup.md` — is to `apt-mark hold` the kernel packages,
 since surviving this particular bump was luck rather than design.
 
+**Recurred 2026-12-03, exception line captured:** `PermissionError: [Errno
+13] Permission denied: '/sys/kernel/config/device-tree/overlays/pynq/dtbo'`,
+from `pynq/devicetree.py` line 101, on the first login after a reboot. So it
+is not a crash in the insert itself: the login shell runs `insert_dtbo.py`
+as the normal user, and writing the configfs `dtbo` needs root. The `pynq`
+overlay was nonetheless present afterwards, so something running as root
+inserted it. Most likely the `jupyter` service, which sources the same
+profile script; that's inferred, not checked. The traceback is harmless,
+but the overlay matters more than it looked: it carries the `fabric` UIO
+node and the `afi0` node that sets the PS port widths. Step 06 depends on
+neither (see its walkthrough), but it explains why the PS state at a given
+moment after boot varies.
+
 ---
 
 ## Completed Steps
@@ -259,7 +285,15 @@ since surviving this particular bump was luck rather than design.
   `Step 05 PASS`. Two Xilinx/PYNQ defaults cost the most time here and are
   now in `docs/`: the DMA's 14-bit buffer-length register, and PYNQ's
   `ip_dict` serving a stale parameter value. See the walkthrough below and
-  `spec/step05_linear_layer.md`.
+  `spec/step05_linear_layer.md`. Ran at 150 MHz rather than 100 on the
+  board; found in step 06.
+
+- **Step 06 — UIO + DMA buffers.** No new RTL: step 05's bitstream driven
+  with no PYNQ: UIO or `/dev/mem` registers, `u-dma-buf` buffers, DMA
+  registers by hand, `fpga_manager` loading. Verified on hardware —
+  `uio_dma_test.py` printed `Step 06 PASS` on every register and loading
+  path. Found PYNQ's wrong PL clock and the PS port width it sets silently.
+  See the walkthrough below and `spec/step06_uio_dma.md`.
 
 ---
 
@@ -762,6 +796,101 @@ This is the single most useful number step 05 produced, and it points
 straight at step 07: chaining layers in the fabric, so one host round trip
 covers a whole network rather than one layer, is worth far more than any
 amount of kernel optimisation.
+
+---
+
+## Step 06 walkthrough: UIO + DMA buffers
+
+The contract — what replaces each PYNQ call, and why — is
+`spec/step06_uio_dma.md`. This is what happened on the board, 2026-12-03,
+all on the 22.04 card. Mid-step, the project was settled to stay on 22.04
+until step 08: PYNQ is still useful there as a fallback, and nothing in
+steps 07–08 needs a newer OS. So the planned 24.04 run is deferred, not done.
+
+### Two stages, so a failure has one cause
+
+Stage A let PYNQ load the bitstream (the known-good path) and ran the new
+driver after PYNQ exited. Stage B dropped PYNQ entirely: `bootgen` turns the
+`.bit` into a `.bit.bin` (`make bin_step06`), and `load_bitstream.sh` hands
+it to the kernel's `fpga_manager`. Stage A passed first time:
+u-dma-buf v5.9.0 built on the board, buffers at 0x36700000–0x36D00000 (below
+the DMA's 2 GB reach), eleven cases, `Step 06 PASS`.
+
+### PYNQ runs the PL at 150 MHz
+
+The spec had one open question for stage B: `fpga_manager` doesn't set the
+PL clock, PYNQ does, so what clock would stage B get? `pl_clock.py` read the
+registers after stage A's PYNQ load and found the real problem was on
+PYNQ's side:
+
+```
+PL0_REF_CTRL=0x01010A00: src=IOPLL div0=10 div1=1 clkact=1
+IOPLL_CTRL=0x00015A00  ->  FBDIV 90, DIV2: 33.333 * 90 / 2 = 1500 MHz
+```
+
+The block design assumes a 1000 MHz IOPLL (`FBDIV=60`), so the `.hwh`
+carries divisors 10 × 1. PYNQ writes those without looking at the real
+PLL, and 1500 / 10 = 150 MHz. The kernel's `clk_summary` said 100 MHz
+throughout, and that was misleading: it caches the firmware's boot setting
+(15 × 1) and never saw PYNQ's direct register write. Read the register,
+not `clk_summary`. `pl_clock.py` now ends with a `VERDICT:` line.
+
+The upside was that stage B gets the right clock *because* nothing touches
+it. After a reboot, before and after the `fpga_manager` load: 15 × 1 =
+100 MHz, `VERDICT: OK`.
+
+### The silent timeout: PS master port width
+
+Stage B's first run loaded the bitstream, reset the DMA, started both
+channels, then timed out on the first transfer with `DMASR=0x00000000`. No
+error bits, not halted. The cause was FPD_SLCR `AFI_FS=0x0`: the PS side of
+`M_AXI_HPM0_FPD` at 32 bits against the design's 128. At that width only
+registers in the first 32-bit lane of each 128-bit word take a write.
+`DMACR` sits at 0x00 and 0x30, so reset and run worked. `SA` (0x18) and
+`LENGTH` (0x28) don't, so the DMA never got a transfer. Writing `0x200` by
+hand fixed it, and `ps_port_width.py` now does that inside
+`load_bitstream.sh`, reporting what it found and did on every path.
+`uio_dma_test.py` refuses to start if the width is wrong, so the silent
+timeout can't recur.
+
+A first version of `ps_port_width.py` reported HPC0 as 32-bit. Its AFIFM
+registers encode width the opposite way round from `AFI_FS` (0 = 128-bit).
+`0x3B0` is 128, and the working DMA agreed.
+
+### What PYNQ's base overlay was quietly providing
+
+After the next reboot, `AFI_FS` was *already* `0x200` before anything of ours
+ran, and the UIO node the driver had used every time, `/dev/uio4 "fabric"`,
+was there again. Both turned out to come from PYNQ's base overlay `pynq.dtbo`,
+inserted after boot by `insert_dtbo.py`: it has a `fabric@A0000000`
+generic-uio node (with a PL interrupt) and an `afi0` node whose
+`config-afi` programs the port widths. So "PYNQ-free" stage B had been
+leaning on PYNQ's overlay, and whether `AFI_FS` was right depended on when
+that overlay went in. The same login produced the `insert_dtbo.py`
+traceback logged above.
+
+To test what step 06 actually provides, PYNQ's overlay was removed
+(`rmdir /sys/kernel/config/device-tree/overlays/pynq`) and `AFI_FS` forced
+back to `0x0`. Then, in order:
+
+```
+uio_dma_test.py   -> refuses: AFI_FS=0x0, HPM0 not 128-bit
+load_bitstream.sh -> HPM0 width: set to 128-bit (wrote 0x200, reads back 0x200)
+                     VERDICT: OK -- 100 MHz
+uio_dma_test.py   -> Registers: /dev/mem fallback        ... Step 06 PASS
+uio_overlay.sh apply
+uio_dma_test.py   -> Registers: UIO /dev/uio4 step06-dma ... Step 06 PASS
+```
+
+That exercised every path the driver has. `dma_uio.dtso` therefore stays:
+with PYNQ's overlay present it is redundant, without it it is the UIO node.
+
+### Performance
+
+0.07–0.10 ms per layer through the DMA registers directly, against step
+05's ~0.55 ms through PYNQ, and the same at 150 and 100 MHz, so still
+host-bound. Dropping PYNQ's call overhead bought 5–7×; the case for
+chaining layers in the fabric (step 07) is unchanged.
 
 ---
 

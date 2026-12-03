@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step 06 Load and Access</title>
+<style>
+  :root {
+    --paper: #edf2f4;
+    --surface: #e1e9ed;
+    --ink: #1e3140;
+    --ink-muted: #52697a;
+    --line: #b9c9d2;
+    --line-strong: #7e97a4;
+    --accent: #a8551e;
+    --accent-soft: rgba(168, 85, 30, 0.12);
+    --alt: #2f6f8f;
+    --alt-soft: rgba(47, 111, 143, 0.12);
+    --node-fill: #ffffff;
+    --node-stroke: #7e97a4;
+    --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --font-body: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", serif;
+    --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #0e2a44; --surface: #123048; --ink: #d7e4ec; --ink-muted: #93acbc;
+      --line: #2c4a63; --line-strong: #3e5f79; --accent: #e3a15c;
+      --accent-soft: rgba(227, 161, 92, 0.14); --alt: #7fc0de; --alt-soft: rgba(127, 192, 222, 0.14);
+      --node-fill: #123048; --node-stroke: #3e5f79;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #0e2a44; --surface: #123048; --ink: #d7e4ec; --ink-muted: #93acbc;
+    --line: #2c4a63; --line-strong: #3e5f79; --accent: #e3a15c;
+    --accent-soft: rgba(227, 161, 92, 0.14); --alt: #7fc0de; --alt-soft: rgba(127, 192, 222, 0.14);
+    --node-fill: #123048; --node-stroke: #3e5f79;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+         font-family: var(--font-body); font-size: 17px; line-height: 1.65; }
+  .page { max-width: 1200px; margin: 0 auto; padding: 56px 32px 96px; }
+  .prose { max-width: 720px; }
+  .eyebrow { font-family: var(--font-display); font-size: 0.72rem; font-weight: 700;
+             letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin: 0 0 14px; }
+  h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(2rem, 4vw, 2.7rem);
+       letter-spacing: -0.01em; line-height: 1.08; margin: 0 0 16px; text-wrap: balance; }
+  h2 { font-family: var(--font-display); font-weight: 750; font-size: 1.45rem; margin: 56px 0 12px; }
+  h3 { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; margin: 28px 0 6px; }
+  .dek { font-style: italic; font-size: 1.15rem; color: var(--ink-muted); margin: 0 0 28px; text-wrap: balance; }
+  p { margin: 0 0 1em; }
+  ul { margin: 0 0 1em; padding-left: 1.3em; }
+  li { margin: 0.2em 0; }
+  code { font-family: var(--font-mono); font-size: 0.86em; background: var(--surface);
+         padding: 0.1em 0.4em; border-radius: 4px; }
+  pre { font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.5; background: var(--surface);
+        border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  hr.rule { border: none; border-top: 1px solid var(--line); margin: 48px 0; }
+  .diagram-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px;
+                    background: var(--surface); padding: 8px; margin: 8px 0 12px; }
+  svg.stack { display: block; width: 100%; min-width: 900px; height: auto; font-family: var(--font-display); }
+  figcaption { font-family: var(--font-display); font-size: 0.85rem; color: var(--ink-muted); max-width: 720px; }
+  .band { fill: var(--paper); stroke: var(--line); stroke-width: 1; }
+  .band-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; fill: var(--ink-muted); }
+  .node rect { fill: var(--node-fill); stroke: var(--node-stroke); stroke-width: 1.5; }
+  .node.pynq rect { stroke: var(--accent); fill: var(--accent-soft); }
+  .node.s06 rect { stroke: var(--alt); fill: var(--alt-soft); }
+  .node .t { font-family: var(--font-mono); font-size: 13px; font-weight: 600; fill: var(--ink); }
+  .node .s { font-size: 11px; fill: var(--ink-muted); }
+  .edge { stroke: var(--line-strong); stroke-width: 1.5; fill: none; }
+  .edge.pynq { stroke: var(--accent); }
+  .edge.s06 { stroke: var(--alt); }
+  .edge.dash { stroke-dasharray: 5 4; }
+  .elabel { font-size: 10.5px; fill: var(--ink-muted); }
+  .legend { font-family: var(--font-display); font-size: 0.85rem; display: flex; gap: 20px; flex-wrap: wrap; margin: 6px 0 0; }
+  .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92rem; margin: 8px 0 16px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { font-family: var(--font-display); font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-muted); }
+  .table-scroll { overflow-x: auto; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 12px 0 8px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin: 0 0 6px; }
+  .card p { margin: 0; font-size: 0.95rem; }
+  @media (max-width: 640px) { .page { padding: 32px 16px 64px; } body { font-size: 16px; } }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="prose">
+    <p class="eyebrow">kr260intro · step 06</p>
+    <h1>Loading the bitstream and driving the accelerator, without PYNQ</h1>
+    <p class="dek">What happens between power-on and a matrix-vector result coming back from the PL, using step 06's scripts on the 22.04 card.</p>
+    <p>Each stage says which kernel interface it uses and what it leaves behind for the next. General Linux background (device tree, <code>mmap</code>, CMA, physical vs virtual addresses) is in <code>docs/linux-stack.html</code>. The contract and the reasons behind each choice are in <code>spec/step06_uio_dma.md</code>, and what happened on the board is in <code>STATUS.md</code>. Markdown version: <code>docs/step06-load-and-access.md</code>.</p>
+
+    <h2>1. What is being driven</h2>
+    <p>Step 05's bitstream, unchanged: an <strong>AXI DMA</strong> and the <strong>linear-layer kernel</strong> between the DMA's two stream channels. The kernel has <strong>no registers of its own</strong>. Its only interface is the stream: the vector as one packet, the weight rows as a second, and one int32 back per row. So "accessing the accelerator" means programming the DMA, over two ports with two jobs.</p>
+  </div>
+
+  <figure>
+    <div class="diagram-scroll">
+      <svg class="stack" viewBox="0 0 1100 330" role="img" aria-label="The A53 CPU writes DMA registers at 0xA0000000 through M_AXI_HPM0_FPD, 128 bits wide. The DMA reads and writes DDR through S_AXI_HPC0_FPD using physical addresses. Inside the PL, the DMA's MM2S stream feeds the linear layer kernel, and its result stream returns to the DMA's S2MM channel.">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--line-strong)"/></marker>
+          <marker id="ahp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker>
+          <marker id="ahs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--alt)"/></marker>
+        </defs>
+        <rect class="band" x="10" y="14" width="400" height="300" rx="8"/>
+        <text class="band-label" x="24" y="40">PS · A53 + Linux</text>
+        <rect class="band" x="480" y="14" width="610" height="300" rx="8"/>
+        <text class="band-label" x="494" y="40">PL · step 05 bitstream</text>
+
+        <g class="node pynq"><rect x="40" y="70" width="230" height="64" rx="6"/>
+          <text class="t" x="58" y="96">CPU (uio_dma_test.py)</text>
+          <text class="s" x="58" y="116">writes registers via /dev/uioN</text></g>
+        <g class="node s06"><rect x="40" y="200" width="230" height="84" rx="6"/>
+          <text class="t" x="58" y="226">DDR</text>
+          <text class="s" x="58" y="246">udmabuf0 vector · udmabuf1 weights</text>
+          <text class="s" x="58" y="264">udmabuf2 results (below 2 GB)</text></g>
+
+        <g class="node"><rect x="290" y="80" width="100" height="44" rx="6"/>
+          <text class="t" x="340" y="100" text-anchor="middle">HPM0</text>
+          <text class="s" x="340" y="116" text-anchor="middle">PS master</text></g>
+        <g class="node"><rect x="290" y="220" width="100" height="44" rx="6"/>
+          <text class="t" x="340" y="240" text-anchor="middle">HPC0</text>
+          <text class="s" x="340" y="256" text-anchor="middle">PS slave</text></g>
+
+        <g class="node pynq"><rect x="520" y="70" width="250" height="64" rx="6"/>
+          <text class="t" x="538" y="96">DMA registers</text>
+          <text class="s" x="538" y="116">AXI-Lite · 0xA0000000 · 64 KB</text></g>
+        <g class="node s06"><rect x="520" y="200" width="250" height="84" rx="6"/>
+          <text class="t" x="538" y="226">DMA engine</text>
+          <text class="s" x="538" y="246">MM2S: DDR → stream</text>
+          <text class="s" x="538" y="264">S2MM: stream → DDR</text></g>
+        <g class="node"><rect x="840" y="190" width="220" height="104" rx="6"/>
+          <text class="t" x="858" y="216">linear layer</text>
+          <text class="s" x="858" y="236">8 int16 lanes / 128-bit beat</text>
+          <text class="s" x="858" y="254">x cached in BRAM</text>
+          <text class="s" x="858" y="272">one int32 per row out</text></g>
+
+        <path class="edge pynq" d="M270,102 L288,102" marker-end="url(#ahp)"/>
+        <path class="edge pynq" d="M390,102 L518,102" marker-end="url(#ahp)"/>
+        <text class="elabel" x="400" y="92">128-bit · must be set</text>
+        <path class="edge" d="M645,134 L645,198" marker-end="url(#ah)"/>
+        <text class="elabel" x="652" y="172">SA · LENGTH · RS</text>
+        <path class="edge s06" d="M518,242 L392,242" marker-end="url(#ahs)"/>
+        <path class="edge s06" d="M288,242 L272,242" marker-end="url(#ahs)"/>
+        <text class="elabel" x="400" y="232">physical addresses</text>
+        <path class="edge s06" d="M770,222 L838,222" marker-end="url(#ahs)"/>
+        <text class="elabel" x="776" y="214">MM2S</text>
+        <path class="edge s06" d="M838,270 L772,270" marker-end="url(#ahs)"/>
+        <text class="elabel" x="776" y="288">S2MM</text>
+      </svg>
+    </div>
+    <figcaption>Orange: the control path (CPU → registers). Blue: the data path (the DMA moves data to and from DDR itself).</figcaption>
+  </figure>
+
+  <div class="prose">
+    <h2>2. The sequence at a glance</h2>
+  </div>
+  <div class="cards">
+    <div class="card"><h3>0 · Boot</h3><p>Firmware v1.05 sets the PS: IOPLL 1500 MHz, <strong>pl_clk0 = 100 MHz</strong> (15 × 1), HPM0 width <strong>32-bit</strong>.</p></div>
+    <div class="card"><h3>1 · <code>setup_udmabuf.sh</code></h3><p><code>insmod u-dma-buf</code>: three contiguous CMA buffers, <code>/dev/udmabuf0..2</code>, physical addresses in sysfs.</p></div>
+    <div class="card"><h3>2 · <code>load_bitstream.sh</code></h3><p><code>fpga_manager</code> configures the PL. <code>ps_port_width.py</code> sets HPM0 to 128-bit. <code>pl_clock.py</code> checks for 100 MHz.</p></div>
+    <div class="card"><h3>3 · <code>uio_overlay.sh apply</code></h3><p>A device-tree overlay makes <code>uio_pdrv_genirq</code> create <code>/dev/uioN</code> for the 64 KB register window.</p></div>
+    <div class="card"><h3>4 · <code>uio_dma_test.py</code></h3><p><code>mmap</code> registers and buffers, program the DMA, poll, check results against a Python reference.</p></div>
+  </div>
+  <div class="prose">
+    <p>Stages 1 and 3 can run in either order. Stage 2 must come before stage 4: touching the register window with no PL design behind it may hang the bus rather than fail cleanly.</p>
+
+    <h2>3. Stage 1 — buffers the DMA can use</h2>
+    <p>The DMA addresses DDR <strong>physically</strong>, and in simple mode needs one physically contiguous region per transfer. A Python array is virtually contiguous, physically scattered, and its physical address is hidden. <code>u-dma-buf</code> (github.com/ikwzm/udmabuf) fixes that. <code>setup_udmabuf.sh</code> builds it once against the running kernel's headers, then loads it:</p>
+<pre><code>insmod u-dma-buf.ko udmabuf0=1048576 udmabuf1=4194304 udmabuf2=1048576</code></pre>
+    <p>Each region gets <code>/dev/udmabufN</code> (to <code>mmap</code>) and <code>/sys/class/u-dma-buf/udmabufN/phys_addr</code> (for the DMA). On the board they landed at <code>0x36700000</code>, <code>0x36800000</code> and <code>0x36C00000</code>.</p>
+    <ul>
+      <li><strong>Below 2 GB:</strong> the DMA's master reaches only <code>HPC0_DDR_LOW</code>. The driver refuses a buffer ending above <code>0x80000000</code>.</li>
+      <li><strong>Uncached:</strong> opened with <code>O_SYNC</code>, so CPU writes reach DDR before the DMA reads, and DMA writes are never hidden by stale cache lines. No flush or invalidate is needed.</li>
+      <li>The module doesn't survive a reboot.</li>
+    </ul>
+
+    <h2>4. Stage 2 — the bitstream, and what it can't carry</h2>
+    <p>The kernel's loader wants raw configuration data without the <code>.bit</code> file's text header, so <code>make bin_step06</code> runs <code>bootgen -arch zynqmp -process_bitstream bin</code>. On the board, the FPGA manager is driven through sysfs:</p>
+<pre><code>cp linear_layer_accel.bit.bin /lib/firmware/
+echo 0 &gt; /sys/class/fpga_manager/fpga0/flags            # 0 = full bitstream
+echo linear_layer_accel.bit.bin &gt; /sys/class/fpga_manager/fpga0/firmware
+cat /sys/class/fpga_manager/fpga0/state                 # "operating"</code></pre>
+    <p>A bitstream configures the PL only. Two settings this design needs live in <strong>PS registers</strong>:</p>
+  </div>
+  <div class="table-scroll"><table>
+    <tr><th>Setting</th><th>Register</th><th>Firmware leaves</th><th>Needed</th><th>Handled by</th></tr>
+    <tr><td>PL clock <code>pl_clk0</code></td><td>CRL_APB <code>PL0_REF_CTRL</code></td><td>1500 / 15 / 1 = <strong>100 MHz</strong></td><td>100 MHz</td><td>nothing to do; <code>pl_clock.py</code> checks</td></tr>
+    <tr><td>Width of <code>M_AXI_HPM0_FPD</code></td><td>FPD_SLCR <code>AFI_FS</code> [9:8]</td><td><strong>32-bit</strong> (<code>0x0</code>)</td><td>128-bit</td><td><code>ps_port_width.py</code> writes <code>0x200</code></td></tr>
+  </table></div>
+  <div class="prose">
+    <p><strong>Why the width matters so much.</strong> At the 32-bit setting, the PS only drives the first 32-bit lane of each 128-bit word. <code>DMACR</code> at 0x00 and 0x30 is in lane 0, so reset and start work. <code>SA</code> (0x18) and <code>LENGTH</code> (0x28) aren't, so the DMA never gets a transfer, and it times out with <code>DMASR=0</code> and no error bits. The test now checks <code>AFI_FS</code> first and refuses to run.</p>
+    <p><strong>What PYNQ does instead:</strong> it writes the <code>.hwh</code>'s clock divisors (10 × 1, computed for a 1000 MHz IOPLL), which on this firmware gives <strong>150 MHz</strong>. The port width comes from its base overlay <code>pynq.dtbo</code> (<code>afi0</code>), inserted some time after boot. Step 06 relies on neither.</p>
+
+    <h2>5. Stage 3 — a register window for user space</h2>
+    <p><code>/dev/mem</code> can map any physical address, but it's unchecked and says nothing about what lives there. <strong>UIO</strong> is tidier: a device-tree node declares the region, and the generic UIO driver exposes exactly that region as <code>/dev/uioN</code>. <code>dma_uio.dtso</code>:</p>
+<pre><code>step06-dma@a0000000 {
+    compatible = "generic-uio";
+    reg = &lt;0x0 0xa0000000 0x0 0x10000&gt;;     /* 64 KB */
+};</code></pre>
+    <p><code>uio_overlay.sh apply</code> compiles it with <code>dtc</code> and applies it through configfs (<code>mkdir .../overlays/step06_uio</code>, write the <code>.dtbo</code> to its <code>dtbo</code> file). The kernel's command line has <code>uio_pdrv_genirq.of_id=generic-uio</code>, so a <code>/dev/uioN</code> appears whose <code>maps/map0/addr</code> is <code>0xa0000000</code>. The driver finds it by that address rather than by <code>N</code>, falls back to <code>/dev/mem</code> if there is none, and happily uses PYNQ's <code>fabric</code> node if that overlay is loaded. <code>dtc</code>'s <code>reg</code> warnings are harmless.</p>
+
+    <h2>6. Stage 4 — driving one layer</h2>
+    <h3>Setup, once per run</h3>
+    <ul>
+      <li>Check <code>AFI_FS</code>; stop unless HPM0 is 128-bit.</li>
+      <li><code>mmap</code> the 64 KB window and view it as numpy <code>uint32</code>, so every access is exactly one aligned 32-bit load or store.</li>
+      <li><code>mmap</code> the three buffers (<code>O_SYNC</code>) and read their physical addresses from sysfs.</li>
+      <li>Write <code>MM2S_DMACR.Reset</code> and wait for it to clear (1 s timeout: clock or bitstream missing). Set <code>RS</code> in both <code>DMACR</code>s and check neither channel is still <code>Halted</code>.</li>
+    </ul>
+  </div>
+  <div class="table-scroll"><table>
+    <tr><th>Offset</th><th>Register</th><th>Use</th></tr>
+    <tr><td>0x00</td><td><code>MM2S_DMACR</code></td><td>bit 0 <code>RS</code>, bit 2 <code>Reset</code> (both channels)</td></tr>
+    <tr><td>0x04</td><td><code>MM2S_DMASR</code></td><td>bit 0 <code>Halted</code>, bit 1 <code>Idle</code>, bits 6:4 errors, bit 12 <code>IOC</code> (write 1 to clear)</td></tr>
+    <tr><td>0x18 / 0x1C</td><td><code>MM2S_SA</code> / <code>_MSB</code></td><td>physical source address</td></tr>
+    <tr><td>0x28</td><td><code>MM2S_LENGTH</code></td><td>bytes to send; <strong>writing it starts the transfer</strong></td></tr>
+    <tr><td>0x30 / 0x34</td><td><code>S2MM_DMACR</code> / <code>DMASR</code></td><td>as MM2S</td></tr>
+    <tr><td>0x48 / 0x4C</td><td><code>S2MM_DA</code> / <code>_MSB</code></td><td>physical destination address</td></tr>
+    <tr><td>0x58</td><td><code>S2MM_LENGTH</code></td><td>buffer size, starts the channel; afterwards the bytes actually received</td></tr>
+  </table></div>
+  <div class="prose">
+    <h3>One layer, y = W·x</h3>
+    <p>First the CPU writes <code>x</code> (zero-padded to a multiple of 8 int16, i.e. whole 128-bit beats) into <code>udmabuf0</code>, and the padded rows of <code>W</code> into <code>udmabuf1</code>. Then:</p>
+  </div>
+
+  <figure>
+    <div class="diagram-scroll">
+      <svg class="stack" viewBox="0 0 1100 300" role="img" aria-label="Timeline of one layer. First arm S2MM with the results buffer and 4 times M bytes. Then MM2S sends the vector and the driver polls until idle. Then MM2S sends all weight rows and the driver polls until idle. Then the driver polls S2MM until idle and checks that S2MM_LENGTH equals 4 times M.">
+        <defs>
+          <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--line-strong)"/></marker>
+        </defs>
+        <text class="band-label" x="20" y="34">driver</text>
+        <text class="band-label" x="20" y="134">MM2S</text>
+        <text class="band-label" x="20" y="214">S2MM</text>
+        <line class="edge" x1="90" y1="120" x2="1080" y2="120"/>
+        <line class="edge" x1="90" y1="200" x2="1080" y2="200"/>
+
+        <g class="node s06"><rect x="100" y="48" width="200" height="52" rx="6"/>
+          <text class="t" x="114" y="70">1 · arm S2MM</text>
+          <text class="s" x="114" y="88">DA = udmabuf2 · LENGTH = 4M</text></g>
+        <g class="node pynq"><rect x="320" y="48" width="220" height="52" rx="6"/>
+          <text class="t" x="334" y="70">2 · send vector</text>
+          <text class="s" x="334" y="88">SA = udmabuf0 · LENGTH = 2·Npad</text></g>
+        <g class="node pynq"><rect x="560" y="48" width="240" height="52" rx="6"/>
+          <text class="t" x="574" y="70">3 · send weights</text>
+          <text class="s" x="574" y="88">SA = udmabuf1 · LENGTH = 2·M·Npad</text></g>
+        <g class="node"><rect x="820" y="48" width="250" height="52" rx="6"/>
+          <text class="t" x="834" y="70">4 · wait S2MM</text>
+          <text class="s" x="834" y="88">check S2MM_LENGTH == 4M</text></g>
+
+        <rect x="330" y="128" width="200" height="22" rx="4" fill="var(--accent-soft)" stroke="var(--accent)"/>
+        <text class="s" x="340" y="143">x … TLAST → kernel learns N</text>
+        <text class="elabel" x="436" y="168" text-anchor="middle">poll Idle</text>
+        <rect x="570" y="128" width="220" height="22" rx="4" fill="var(--accent-soft)" stroke="var(--accent)"/>
+        <text class="s" x="580" y="143">row 0 … row M−1 TLAST</text>
+        <text class="elabel" x="680" y="168" text-anchor="middle">poll Idle</text>
+
+        <rect x="110" y="208" width="190" height="22" rx="4" fill="var(--alt-soft)" stroke="var(--alt)"/>
+        <text class="s" x="120" y="223">armed, waiting</text>
+        <rect x="600" y="208" width="320" height="22" rx="4" fill="var(--alt-soft)" stroke="var(--alt)"/>
+        <text class="s" x="610" y="223">y0 … y[M−1] TLAST → udmabuf2</text>
+        <text class="elabel" x="930" y="250">poll Idle, read M × int32</text>
+        <path class="edge dash" d="M680,152 L680,206" marker-end="url(#ah2)"/>
+      </svg>
+    </div>
+    <figcaption>Results start flowing while the weights are still streaming, one int32 per finished row.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <ul>
+      <li><strong>Why arm S2MM first:</strong> until it has a destination, S2MM holds the result stream's <code>TREADY</code> low. The kernel stalls and back-pressures the weights, so MM2S would never finish step 3, and the driver waits for exactly that. Armed first, it simply waits.</li>
+      <li><strong>Why the vector is its own transfer:</strong> each MM2S transfer ends in one <code>TLAST</code>, and the vector's <code>TLAST</code> is what gives the kernel N and switches it from loading x to computing.</li>
+      <li><strong>Polling, not interrupts:</strong> any of <code>DMASR</code> bits 6:4, or a 1 s timeout, aborts with the register value.</li>
+      <li><strong>Reading <code>S2MM_LENGTH</code> back</strong> gives the bytes written up to <code>TLAST</code>. A mismatch means the kernel produced a different row count. PYNQ never shows this.</li>
+    </ul>
+    <p>Each result is the low 32 bits of the exact dot product (48-bit accumulator, bits [31:0] out), and the Python reference reproduces that truncation. The test runs step 05's eleven cases with the same seed, so the operands are identical. It measured 0.07–0.10 ms per layer, against ~0.55 ms through PYNQ, and about the same at 150 and 100 MHz: almost all of it is Python and polling.</p>
+
+    <h2>7. What replaced what</h2>
+  </div>
+  <div class="table-scroll"><table>
+    <tr><th>PYNQ</th><th>Step 06</th></tr>
+    <tr><td><code>Overlay('x.bit')</code>: load the PL</td><td><code>.bit.bin</code> → <code>fpga_manager</code> (<code>load_bitstream.sh</code>)</td></tr>
+    <tr><td><code>Overlay()</code>: PL clocks from <code>.hwh</code> (150 MHz here)</td><td>firmware's 100 MHz kept; <code>pl_clock.py</code> checks</td></tr>
+    <tr><td><code>pynq.dtbo</code> <code>afi0</code>: port widths</td><td><code>ps_port_width.py</code></td></tr>
+    <tr><td><code>pynq.dtbo</code> <code>fabric</code> + <code>MMIO</code></td><td><code>dma_uio.dtso</code> → <code>/dev/uioN</code> → <code>mmap</code> + numpy</td></tr>
+    <tr><td><code>allocate()</code></td><td>u-dma-buf → <code>/dev/udmabufN</code> + <code>phys_addr</code></td></tr>
+    <tr><td><code>flush()</code> / <code>invalidate()</code></td><td>uncached mapping (<code>O_SYNC</code>)</td></tr>
+    <tr><td><code>transfer()</code> / <code>wait()</code></td><td><code>SA</code> / <code>LENGTH</code> writes, polling <code>DMASR</code></td></tr>
+    <tr><td>venv, <code>run_pynq.sh</code>, XRT</td><td>system <code>python3</code> + numpy, as root</td></tr>
+  </table></div>
+
+  <div class="prose"><h2>8. When it goes wrong</h2></div>
+  <div class="table-scroll"><table>
+    <tr><th>Symptom</th><th>Cause</th></tr>
+    <tr><td><code>M_AXI_HPM0_FPD is not 128-bit</code></td><td>bitstream loaded without <code>ps_port_width.py</code></td></tr>
+    <tr><td><code>DMA MM2S timeout, DMASR=0x00000000</code></td><td>port width wrong and the check bypassed</td></tr>
+    <tr><td><code>DMA reset did not complete</code></td><td>PL clock gated, or no bitstream</td></tr>
+    <tr><td><code>udmabuf0 missing</code></td><td>rebooted since <code>setup_udmabuf.sh</code></td></tr>
+    <tr><td><code>above 2 GB: the DMA cannot reach it</code></td><td>CMA placed high (not seen here)</td></tr>
+    <tr><td><code>falling back to /dev/mem</code></td><td>overlay not applied; works anyway</td></tr>
+    <tr><td><code>VERDICT: WRONG</code></td><td>clock not 100 MHz, e.g. after a PYNQ load</td></tr>
+    <tr><td>board hangs on the first register access</td><td>no PL design at <code>0xA0000000</code>: load first</td></tr>
+  </table></div>
+
+  <div class="prose">
+    <h2>9. The commands</h2>
+    <p>Dev machine, once per bitstream:</p>
+<pre><code>make bin_step06
+scp build/step05_linear_layer/linear_layer_accel.bit.bin sw/step06_uio_dma/* erik@&lt;board-ip&gt;:~/step06/</code></pre>
+    <p>Board, after every boot:</p>
+<pre><code>cd ~/step06
+sudo xmutil unloadapp            # only if an app is active (sudo xmutil listapps)
+./setup_udmabuf.sh               # stage 1: buffers
+./load_bitstream.sh              # stage 2: PL + port width + clock check
+./uio_overlay.sh apply           # stage 3: /dev/uioN
+sudo python3 uio_dma_test.py     # stage 4: Step 06 PASS</code></pre>
+  </div>
+</main>
+</body>
+</html>

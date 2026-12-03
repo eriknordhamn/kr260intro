@@ -52,10 +52,20 @@ sync (§6); performance beyond reporting the per-call time; a reusable library.
 - **Stage B (no PYNQ):** `make bin_step06` on the dev machine (`bootgen -process_bitstream bin`
   → `linear_layer_accel.bit.bin`), then `load_bitstream.sh`: copy to `/lib/firmware`, flags 0
   (full), write the name to `/sys/class/fpga_manager/fpga0/firmware`.
-  - **Open:** `fpga_manager` doesn't set `pl_clk0`; PYNQ did (100 MHz, IOPLL, from the `.hwh`).
-    `pl_clock.py` reports what the boot firmware left. If it isn't 100 MHz and running, the
-    options are a device-tree overlay with a `clocking` node, or writing `PL0_REF_CTRL` — to be
-    decided with the measurement in hand.
+  - **PL clock.** `fpga_manager` doesn't set `pl_clk0`. PYNQ does, but wrongly on this board:
+    it writes the `.hwh`'s divisors (10 × 1, computed for a 1000 MHz IOPLL) straight into
+    `PL0_REF_CTRL` without reading the real IOPLL. Boot firmware v1.05 runs IOPLL at 1500 MHz
+    (`IOPLL_CTRL=0x15A00`: FBDIV 90, DIV2), so after a PYNQ load pl_clk0 is **150 MHz**
+    (measured 2026-12-03, stage A). Step 05 closed timing at 100 MHz with WNS +2.0 ns
+    (fmax ≈ 125 MHz), so every PYNQ-loaded run so far was overclocked and passed on margin
+    that isn't guaranteed. The firmware's own setting is 15 × 1 = 100 MHz, so stage B is
+    expected to be correct *because* nothing touches the clock — `pl_clock.py` confirms it
+    after a reboot. The kernel's `clk_summary` caches the boot-time rate and doesn't see
+    PYNQ's write; read the register (`pl_clock.py`), not `clk_summary`.
+    - Fix for any PYNQ load (steps 01–05, and 07+ if they keep PYNQ): either set the BD's
+      Zynq PS IOPLL to match the firmware (1500 MHz) so the `.hwh` carries 15 × 1, or set
+      `pynq.Clocks.fclk0_mhz = 100` after `Overlay()`, which derives divisors from the real
+      PLL. Not decided; it belongs to whichever step next builds or loads through PYNQ.
   - An `xmutil` app (`k26-starter-kits`) may own the PL at boot; unload it first.
   - Production-style alternative, not used here: `xmutil loadapp` with an app directory
     (`.bit.bin` + `.dtbo` + `shell.json`) whose overlay carries both the fpga-region and the
@@ -93,4 +103,4 @@ buffers, irrelevant at these sizes. Alternative for later: cached mapping plus e
 - Polling, no interrupts. A UIO interrupt (`interrupts` in the overlay, `read()` on
   `/dev/uioN`) is the next refinement.
 - Buffers are fixed at module load.
-- Stage B's PL clock handling is open (§4).
+- PYNQ loads put pl_clk0 at 150 MHz on firmware v1.05; stage B relies on the firmware's 100 MHz (§4).

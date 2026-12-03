@@ -1,49 +1,48 @@
 # TODO_NEXT — Step 06 (UIO + DMA buffers)
 
-## State
-Written 2026-11-29, **nothing run yet** (no board access when written).
-- `sw/step06_uio_dma/`: `uio_dma_test.py` (driver + step 05's test cases), `load_overlay_pynq.py`
-  (stage A loader), `setup_udmabuf.sh`, `dma_uio.dtso` + `uio_overlay.sh`, `load_bitstream.sh` +
-  `pl_clock.py` (stage B), `run_pynq.sh` (copy).
-- `make bin_step06` (bootgen → `.bit.bin`), never run.
-- Contract: `spec/step06_uio_dma.md`.
-- Board: boot FW v1.05 (kriasetup). The step 05 bitstream is already on the board in `~/step05/`.
+## State (2026-12-03)
+The whole project stays on the **22.04 card**; the 24.04 runs are dropped.
 
-## Next commands — 22.04 card, stage A
+**Stage A done, passed on the board** (22.04, kernel 5.15.0-1080, FW v1.05):
+- `setup_udmabuf.sh`: u-dma-buf v5.9.0 built and loaded. udmabuf0/1/2 at phys
+  0x36700000 / 0x36800000 / 0x36C00000 (all below 2 GB). CMA 1000 MB, ~985 MB free.
+- `uio_dma_test.py` printed `Step 06 PASS` (11 cases, 0.07–0.11 ms each), before and after
+  `uio_overlay.sh apply`.
+- **Both runs used `/dev/uio4` ("fabric")**, a generic-uio node at 0xA0000000 that the board's
+  base device tree already has. The overlay's `uio5` (step06-dma) is redundant on this card,
+  and the `/dev/mem` fallback has never run. The dtc `reg_format` warnings are cosmetic:
+  `uio5` has the right address and size.
+- **Clock finding:** after the PYNQ load, `PL0_REF_CTRL=0x01010A00` (10 × 1) and
+  `IOPLL_CTRL=0x15A00` (1500 MHz), so **pl_clk0 = 150 MHz**, not 100 MHz. PYNQ copies the
+  `.hwh` divisors, which assume a 1000 MHz IOPLL. `clk_summary` still shows the firmware's
+  100 MHz (15 × 1) because it caches the rate. Details and fix options: spec §4.
+  This means step 05's board runs were overclocked (timing closed at 100 MHz, fmax ≈ 125).
+  That goes into STATUS.md when step 06 closes.
+- `pl_clock.py` now prints `IOPLL_CTRL` and a `VERDICT:` line. Copy the new version to the board.
+
+`make bin_step06` has been run: `build/step05_linear_layer/linear_layer_accel.bit.bin`
+(7,797,692 bytes, from the Aug 19 bitstream, which is current with the step 05 sources).
+
+## Next — stage B on the 22.04 card (no PYNQ)
 ```bash
-# on the board
-mkdir -p ~/step06 && cd ~/step06
-cp ~/step05/linear_layer_accel.bit ~/step05/linear_layer_accel.hwh .
-# copy sw/step06_uio_dma/* here (scp from the dev machine or git pull)
-sudo apt install -y device-tree-compiler          # if not already
-./setup_udmabuf.sh                                 # builds + loads u-dma-buf, prints phys addrs
-./run_pynq.sh load_overlay_pynq.py                 # PYNQ loads the bitstream, then exits
-sudo python3 uio_dma_test.py                       # /dev/mem path (no overlay yet)
-./uio_overlay.sh apply                             # UIO node for 0xA0000000
-sudo python3 uio_dma_test.py                       # UIO path; expect "Registers: UIO /dev/uioN"
-sudo python3 pl_clock.py                           # record what PYNQ set (reference for stage B)
+# dev VM: copy the .bit.bin and the updated pl_clock.py (board by IP, or from WSL)
+scp build/step05_linear_layer/linear_layer_accel.bit.bin sw/step06_uio_dma/pl_clock.py <user>@<board-ip>:~/step06/
+
+# board: REBOOT first, so PYNQ hasn't touched the PL or the clock
+sudo xmutil listapps; sudo xmutil unloadapp       # if an app is active
+cd ~/step06
+sudo python3 pl_clock.py         # expect 15 x 1 -> 100 MHz, VERDICT: OK (firmware's own setting)
+./setup_udmabuf.sh               # u-dma-buf doesn't survive a reboot
+./load_bitstream.sh              # fpga_manager load; reports state and pl_clk0
+sudo python3 pl_clock.py         # still 100 MHz?
+sudo python3 uio_dma_test.py     # expect Step 06 PASS
 ```
-Expect `Step 06 PASS` both times. Record: u-dma-buf version and phys addresses, UIO device,
-per-case times vs step 05.
+If the first `pl_clock.py` doesn't say 100 MHz and running, stop: the clock fix
+(spec §4) must be decided first.
 
-## Then — stage B (no PYNQ at all)
-```bash
-make bin_step06            # dev machine; copy build/step05_linear_layer/linear_layer_accel.bit.bin to ~/step06
-# board: reboot first so PYNQ hasn't touched the PL or clock
-sudo xmutil unloadapp      # if an app is active
-./setup_udmabuf.sh && ./uio_overlay.sh apply
-./load_bitstream.sh        # reports fpga_manager state and pl_clk0
-sudo python3 uio_dma_test.py
-```
-If `pl_clock.py` doesn't show ~100 MHz running, stop: decide the clock fix (spec §4) before
-going on.
-
-## Then — 24.04 card
-Same stage B sequence. `setup_udmabuf.sh` builds against kernel 6.8; numpy from apt
-(`sudo apt install python3-numpy`).
-
-## Unknowns to settle on the board
-- Does `uio_pdrv_genirq` bind the overlay node as expected (dtc warnings about `reg` cells are
-  expected from the overlay; check `uio_overlay.sh status`)?
-- Does stage B's DMA reset complete (it times out if the PL clock isn't running)?
-- Are u-dma-buf's buffers below 2 GB on both cards?
+## Open
+- Whether `uio4` "fabric" is still there with no PYNQ load. If it is, `uio_overlay.sh`
+  isn't needed on this card. Document it or drop it.
+- Which PYNQ clock fix to adopt (BD IOPLL = 1500 MHz vs `Clocks.fclk0_mhz = 100` in the
+  loader). Decide before step 07's first PYNQ load.
+- Consider a test that forces the `/dev/mem` path, or drop that fallback.

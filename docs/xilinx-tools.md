@@ -192,34 +192,10 @@ design is silently limited to layers of about 8191 int16 weights.
 
 ## IP packaging gotchas
 
-From packaging step 04's streaming kernel — the AXI4-Stream equivalents of
-what step 02 hit with AXI4-Lite.
-
-- **Interface inference is reliable; clock *association* isn't.** Naming
-  ports `s_axis_tdata`/`m_axis_tvalid`/… gets both streams inferred as
-  `xilinx.com:interface:axis:1.0` with no manual work, same as `S_AXI_*`
-  did for AXI4-Lite. But `ASSOCIATED_BUSIF` on the clock came out naming
-  only the **master** stream (watch the `IP_Flow 19-4728` message during
-  packaging). Without the slave stream listed, IP Integrator doesn't know
-  `aclk` clocks it. Fix explicitly in `package_ip.tcl`:
-  ```tcl
-  foreach busif {s_axis m_axis} {
-      ipx::associate_bus_interfaces -busif $busif -clock aclk [ipx::current_core]
-  }
-  ```
-- **`associate_bus_interfaces` doesn't validate the interface name.** It
-  appends whatever string it's handed, so passing `S_AXIS` when the inferred
-  interface is `s_axis` produces the junk list
-  `m_axis:s_axis:S_AXIS:M_AXIS` rather than an error. Match the case in
-  `component.xml` exactly.
-- **Localparams referenced by internal wires trigger parser warnings.**
-  `[IP_Flow 19-587] HDL port or parameter '<wire>' has a dependency on the
-  module local parameter ... '<NAME>'` — harmless, but it's noise on every
-  packaging run, and it goes away if the localparam is replaced by a plain
-  signal. Worth avoiding in code that gets packaged.
-- **`ipx::check_integrity` passing is not the same as the IP being usable.**
-  It checks the component is well-formed, not that the interfaces are
-  associated the way IP Integrator needs. Read the inference messages.
+Moved to `docs/ip-packaging.md` — how an `.sv` module becomes a Vivado IP
+core, the SystemVerilog port/parameter boundary, interface inference, and
+the clock/reset association gotcha (`IP_Flow 19-4728`) that recurs on every
+streaming kernel packaged so far (steps 04, 05).
 
 ## Cheat sheet: which tool do I reach for?
 

@@ -82,10 +82,8 @@ away), which was worth learning and is recorded in that step's spec rather
 than papered over.
 
 Note that `xvlog --sv` accepts more SystemVerilog than Vivado's IP packager
-is comfortable with — packaging warns `19-5101` about SystemVerilog top
-files. Keep module *ports and parameters* plain (no packed structs,
-interfaces, or enums on the boundary) even where the internals use SV
-niceties.
+is comfortable with — see `docs/ip-packaging.md` for the port/parameter
+boundary this implies, and for packaging itself once simulation passes.
 
 ---
 

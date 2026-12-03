@@ -1,7 +1,7 @@
 VIVADO_SETTINGS := /opt/Xilinx/2025.1/Vivado/settings64.sh
 VIVADO := vivado -mode batch -notrace
 
-.PHONY: step01 sim_step02 package_step02 step02 step03 \
+.PHONY: bin_step06 step01 sim_step02 package_step02 step02 step03 \
         sim_step04 package_step04 bd_step04 validate_step04 step04 \
         sim_step05 package_step05 bd_step05 validate_step05 step05 clean help
 
@@ -22,6 +22,7 @@ help:
 	@echo "  bd_step05      Create the scratch project for GUI block-design work (step 05)"
 	@echo "  validate_step05 Build the block design and validate only, no synthesis (step 05)"
 	@echo "  step05         Build the linear-layer overlay bitstream (step 05)"
+	@echo "  bin_step06     Convert the step 05 bitstream to .bit.bin for fpga_manager (step 06, stage B)"
 	@echo "  clean          Remove build artifacts"
 
 step01:
@@ -68,6 +69,12 @@ validate_step05:
 
 step05: package_step05
 	bash -c "source $(VIVADO_SETTINGS) && $(VIVADO) -source vivado/step05_linear_layer/build.tcl"
+
+# Step 06 reuses step 05's bitstream; fpga_manager wants the .bin form.
+bin_step06:
+	printf 'all:\n{\n  [destination_device = pl] build/step05_linear_layer/linear_layer_accel.bit\n}\n' > build/step05_linear_layer/bitbin.bif
+	bash -c "source $(VIVADO_SETTINGS) && bootgen -image build/step05_linear_layer/bitbin.bif -arch zynqmp -process_bitstream bin -w"
+	@ls -l build/step05_linear_layer/linear_layer_accel.bit.bin
 
 clean:
 	rm -rf build/
